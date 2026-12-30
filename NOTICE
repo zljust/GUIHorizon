@@ -4,7 +4,8 @@ This distribution contains the inference runtime, Android and Python clients,
 a local task server, model adapters, tests and synthetic examples. The Settings
 screen and offline trace preview are synthetic. The five edited emulator videos
 and GIF previews show step-by-step prototype sessions with model-predicted and
-operator-specified actions. They are not autonomous evaluation runs.
+operator-specified actions. The floating input window belongs to the prototype.
+The demonstrations are not autonomous evaluation runs.
 The runtime license does not grant rights to third-party application interfaces,
 trademarks, images or other content shown in the recordings.
 

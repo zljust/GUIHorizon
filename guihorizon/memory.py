@@ -28,6 +28,19 @@ def _check(task: str, constraints: tuple[str, ...]) -> None:
         raise ValueError("Use a tuple of up to 16 short constraints.")
 
 
+@dataclass(frozen=True)
+class TaskUpdate:
+    """Feedback during review. Only an explicit replacement discards the earlier goal."""
+
+    text: str
+    replace_goal: bool = False
+
+    def __post_init__(self) -> None:
+        _check(self.text, ())
+        if type(self.replace_goal) is not bool:
+            raise TypeError("replace_goal must be a boolean.")
+
+
 @dataclass
 class TaskState:
     """Recent dispatched actions, current requirements and the last observed screen."""
@@ -49,6 +62,14 @@ class TaskState:
     @property
     def instruction(self) -> str:
         return self.task + "".join(f"\n约束：{rule}" for rule in self.constraints)
+
+    def apply_update(self, update: TaskUpdate) -> None:
+        """Keep user follow-ups in order and leave constraints and action history intact."""
+        if not isinstance(update, TaskUpdate):
+            raise TypeError("Expected a TaskUpdate.")
+        text = update.text.strip()
+        task = text if update.replace_goal else f"{self.task}\n补充要求：{text}"
+        self.revise(task)
 
     def revise(self, task: str, *, constraints: tuple[str, ...] | None = None) -> None:
         """Replace the goal, retaining physical action history and any unchanged rules."""

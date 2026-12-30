@@ -9,7 +9,7 @@ from unittest.mock import Mock
 
 from PIL import Image
 
-from guihorizon import Action, GUIHorizon, Skill, TaskState
+from guihorizon import Action, GUIHorizon, Skill, TaskState, TaskUpdate
 from guihorizon.android import AndroidError
 
 TAP = '{"action":"CLICK","touch_coord":[250,500]}'
@@ -73,6 +73,44 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(self.predictor.predict_raw.call_args.args[1], state.instruction)
         self.assertEqual((result.reason, result.steps), ("step_limit", 1))
         self.device.execute.assert_called_once_with(Action("back"), expected_size=self.screen.size)
+
+    def test_follow_up_retains_goal_and_history_and_replans(self):
+        state = TaskState("Find a route", constraints=("Do not book",))
+        self.predictor.predict_raw.side_effect = [TAP, BACK, BACK, STOP]
+        self.confirm.side_effect = [True, TaskUpdate("Less walking"), True]
+        result = self.live(state, max_steps=4)
+        self.assertEqual((result.steps, result.reason), (2, "model_stop"))
+        self.assertEqual([c.args[1].version for c in self.confirm.call_args_list], [1, 1, 2])
+        latest = self.confirm.call_args_list[2].args[1]
+        self.assertEqual(latest.history, (Action("tap", x=0.25, y=0.5),))
+        self.assertEqual(
+            latest.instruction, "Find a route\n补充要求：Less walking\n约束：Do not book"
+        )
+        self.assertEqual(self.predictor.predict_raw.call_args_list[2].args[1], latest.instruction)
+        self.assertEqual(
+            [c.args[0].kind for c in self.device.execute.call_args_list], ["tap", "back"]
+        )
+
+    def test_replacement_drops_obsolete_goal_and_does_not_auto_approve(self):
+        state = TaskState("Find a route", constraints=("Do not book",))
+        self.predictor.predict_raw.side_effect = [TAP, TAP, BACK]
+        self.confirm.side_effect = [
+            TaskUpdate("By bus"),
+            TaskUpdate("Go back", replace_goal=True),
+            False,
+        ]
+        result = self.live(state, max_steps=3)
+        self.assertEqual((result.reason, result.steps), ("declined", 0))
+        self.assertEqual(state.instruction, "Go back\n约束：Do not book")
+        self.assertEqual(state.version, 3)
+        self.device.execute.assert_not_called()
+
+    def test_update_at_budget_limit_never_executes(self):
+        self.confirm.return_value = TaskUpdate("Only free options")
+        result = self.live("Find events", max_steps=1)
+        self.assertEqual((result.reason, result.steps), ("stale", 0))
+        self.assertEqual(result.state.task, "Find events\n补充要求：Only free options")
+        self.device.execute.assert_not_called()
 
     def test_stop_and_verified_completion(self):
         self.predictor.predict_raw.return_value = STOP

@@ -1,43 +1,14 @@
 # GUIHorizon
 
-**基于屏幕截图的 Android GUI Agent。** 输入任务目标，视觉模型根据当前画面与操作历史预测动作。执行器在点击前复查页面，在技能失效时重新规划，并记录每一步的决策和结果。
+**GUIHorizon 是一个基于屏幕截图的 Android GUI Agent。** 视觉模型结合任务目标、当前画面和操作历史预测下一步动作。执行器在操作前复查页面，目标变化或技能失效时重新规划。
 
-[项目结构](#项目结构) · [应用演示](#应用演示) · [评测结果](#评测结果) · [快速开始](#快速开始) · [客户端与服务端](#客户端与服务端) · [模型接入](#模型接入) · [复现与诊断](#复现与诊断)
-
-## 项目结构
-
-```text
-GUIHorizon/
-├── guihorizon_client/       任务客户端
-│   ├── android/             原生 Android 应用与 APK 构建脚本
-│   ├── http.py              Python SDK，负责配对、提交与查询
-│   └── __main__.py          终端客户端入口
-├── guihorizon_server/       任务服务端
-│   ├── service.py           HTTP 接口、身份校验与任务状态
-│   ├── host.py              任务调度、设备绑定与人工审批
-│   └── __main__.py          本地服务启动入口
-├── guihorizon_llm/          视觉模型接入
-│   ├── qwen.py              Transformers 本地推理与 LoRA 加载
-│   ├── local_api.py         本机多模态 Chat Completions 接口
-│   ├── options.py           后端选择与参数校验
-│   └── __main__.py          单张截图推理入口
-├── guihorizon/              Agent 执行框架
-│   ├── agent.py             观察、决策、确认、执行与重规划
-│   ├── actions.py           动作解析与参数校验
-│   ├── memory.py            任务版本、历史动作与恢复快照
-│   ├── skills.py            技能匹配、参数绑定与执行校验
-│   ├── android/adb.py       Android 截图与输入
-│   └── sandbox.py           可重复的合成任务与终态检查
-├── examples/                单步推理、设备执行与技能示例
-├── tests/                   单元测试和跨模块集成测试
-└── assets/                  演示视频、架构图与轨迹预览
-```
-
-[客户端](guihorizon_client/http.py)只提交目标和查询进度。[服务端](guihorizon_server/host.py)持有设备连接，调用 [Agent](guihorizon/agent.py) 决定下一步。[模型后端](guihorizon_llm/options.py)只返回动作提议，用户在电脑上确认后才由 ADB 执行。无需模型权重即可[运行合成任务](#快速开始)或[验证两端通信](#客户端与服务端)。
+[应用演示](#应用演示) · [评测结果](#评测结果) · [快速开始](#快速开始) · [运行架构](#运行架构) · [客户端与服务端](#客户端与服务端) · [模型接入](#模型接入) · [复现与诊断](#复现与诊断)
 
 ## 应用演示
 
-五段 MuMu 实录保留了原型的逐步指令、操作来源和最终画面。左侧「任务目标」概括整段任务，「原始指令」显示当前步骤的子目标。共展示 98 步，其中 68 步采用模型预测，30 步由人工指定。实录经过分段剪辑，悬浮球统一换为 H，地图中的位置提示已遮挡。演示不计入下方的任务成功率。
+每段开头先展示完整的**任务指令**，再回放操作过程。高德地图、QQ 音乐和阅读任务从主页输入，哔哩哔哩和日历任务从悬浮窗输入。
+
+**当前子目标**由演示者逐步提供，底部标明动作的执行来源。98 步中，68 步采用模型预测，30 步由人工指定。以下为剪辑后的 MuMu 原型实录，悬浮窗仅在原型中提供。演示不计入任务成功率。
 
 ### 高德地图 × Notally · 保存并查找换乘路线
 
@@ -45,23 +16,23 @@ GUIHorizon/
 
 ![比较路线后切换至 Notally，保存并检索换乘笔记](assets/demo-trip.gif)
 
-按「蒲黄榆」检索，重新打开已保存的换乘笔记。 [高清 MP4 · 22 步 · 59.5 秒](assets/demo-trip.mp4)
+按「蒲黄榆」检索，重新打开已保存的换乘笔记。 [高清 MP4 · 22 步 · 64.5 秒](assets/demo-trip.mp4)
 
 ### QQ 音乐 × 哔哩哔哩 × Notally · 整理周末试听清单
 
-> 对照陈奕迅的两张专辑，查找官方 MV 和现场版，整理成一份带时长的试听清单。
+> 对照陈奕迅的两张专辑，查找官方MV和现场版，整理成一份带时长的试听清单。
 
 ![跨三个应用查询曲目、核对视频版本并置顶试听清单](assets/demo-music.gif)
 
-重新打开置顶清单，核对《是但求其爱》和《人神斗》的版本与时长。 [高清 MP4 · 32 步 · 82.3 秒](assets/demo-music.mp4)
+重新打开置顶清单，核对《是但求其爱》和《人神斗》的版本与时长。 [高清 MP4 · 32 步 · 87.3 秒](assets/demo-music.mp4)
 
 ### 哔哩哔哩 · 筛选北京一日游攻略
 
-> 按播放量排序，筛选时长 10–30 分钟、画质为 1080P 的一日游视频。
+> 在哔哩哔哩搜北京一日游攻略，按播放量排序，筛选时长10到30分钟、画质1080P的视频。
 
 ![依次设置搜索关键词、播放量、时长和画质并查看结果](assets/demo-video.gif)
 
-在搜索结果中切换到「一日游」标签查看候选攻略。 [高清 MP4 · 9 步 · 24.9 秒](assets/demo-video.mp4)
+在搜索结果中切换到「一日游」标签查看候选攻略。 [高清 MP4 · 9 步 · 29.9 秒](assets/demo-video.mp4)
 
 ### 日历 · 安排跨年周末行程
 
@@ -69,15 +40,15 @@ GUIHorizon/
 
 ![切换日期、创建全天活动、关闭提醒并重新查看活动详情](assets/demo-calendar.gif)
 
-回读 1 月 2 日的全天活动，核对集合地点和提醒状态。 [高清 MP4 · 16 步 · 38.2 秒](assets/demo-calendar.mp4)
+回读 1 月 2 日的全天活动，核对集合地点和提醒状态。 [高清 MP4 · 16 步 · 43.2 秒](assets/demo-calendar.mp4)
 
 ### Loop 习惯追踪 · 汇总晚间阅读时长
 
-> 设定每天至少阅读 30 分钟的目标，合并当天的两次记录并检查完成进度。
+> 设定每天至少阅读30分钟的目标，合并当天的两次记录并检查完成进度。
 
 ![设置目标、更新当日阅读时长并对照统计图](assets/demo-reading.gif)
 
-使用演示数据将当日记录从 18 分钟更新到 35 分钟，并在历史图表中核对。 [高清 MP4 · 19 步 · 48.2 秒](assets/demo-reading.mp4)
+使用演示数据将当日记录从 18 分钟更新到 35 分钟，并在历史图表中核对。 [高清 MP4 · 19 步 · 53.2 秒](assets/demo-reading.mp4)
 
 ## 评测结果
 
@@ -155,14 +126,7 @@ guihorizon demo --scenario failed-skill --trace run.jsonl --report demo.html
 
 ![根据目标和截图选择视觉模型或技能，经动作校验与用户确认后执行，再用新画面更新状态](assets/architecture.svg)
 
-| 模块 | 职责 |
-| --- | --- |
-| [执行循环](guihorizon/agent.py) · [任务状态](guihorizon/memory.py) | 维护目标、任务版本和近期动作。界面或目标变化时撤销旧审批，恢复前核对设备和画面。 |
-| [模型推理](guihorizon_llm/qwen.py) · [动作协议](guihorizon/actions.py) | 调用本地模型或[本机视觉服务](guihorizon_llm/local_api.py)，解析单条动作，检查类型、坐标范围与参数组合。 |
-| [技能注册与校验](guihorizon/skills.py) | 仅执行唯一匹配的技能。出现冲突时由预测器决策，执行后检查预期控件是否出现。 |
-| [Android 适配器](guihorizon/android/adb.py) · [合成设备](guihorizon/sandbox.py) | 通过统一的截图与执行接口连接 ADB 或内存中的测试环境。 |
-| [事件统计](guihorizon/telemetry.py) · [轨迹对比](guihorizon/replay.py) · [本地可视化](guihorizon/visualization.py) | 对比两次执行的首处分歧，统计技能回退，并将合成任务渲染为逐步可查的网页。 |
-| [手机任务入口](guihorizon_client/android/app/src/main/java/io/guihorizon/client/TaskClient.java) · [后端服务](guihorizon_server/service.py) · [任务执行](guihorizon_server/host.py) | 通过 ADB 反向端口转发提交任务和查询状态，电脑端保留每次操作的审批权。 |
+[客户端](guihorizon_client/http.py)提交目标和查询进度，[任务服务](guihorizon_server/host.py)管理设备与动作审批。[执行器](guihorizon/agent.py)优先匹配可验证的技能，必要时调用[视觉模型](guihorizon_llm/options.py)预测动作。执行前再次核对画面和任务版本，操作后根据新截图决定下一步。
 
 ## 客户端与服务端
 
@@ -190,7 +154,7 @@ python -m guihorizon_client --demo
 
 ### 从 Android 应用提交任务
 
-[Android 客户端](guihorizon_client/android/app/src/main/java/io/guihorizon/client/MainActivity.java)负责输入任务和查看进度。[本地服务](guihorizon_server/service.py)负责配对、接收任务和回传状态。[执行入口](guihorizon_server/host.py)在电脑端加载策略并审核动作。手机只需提交一次目标。
+[Android 客户端](guihorizon_client/android/app/src/main/java/io/guihorizon/client/MainActivity.java)负责输入任务和查看进度。[本地服务](guihorizon_server/service.py)负责配对、接收任务和回传状态。[执行入口](guihorizon_server/host.py)在电脑端加载策略并审核动作。任务只需提交一次。执行期间手机端可查询进度，补充要求或更换目标可在[电脑端审核时操作](#中途补充要求或更换目标)。
 
 ![手机提交目标，电脑经 ADB 观察页面，审核后执行动作并返回进度](assets/android-bridge.svg)
 
@@ -310,6 +274,21 @@ guihorizon run --model models/GUIHorizon-4B-Android \
 - 模型返回 `STOP` 仅表示模型决定停止。用 Python 接口中的 `goal` 回调检查最终状态，或人工核对结果。
 
 请使用测试数据。避免批准真实支付、下单、删除、发送消息、授权和账号修改操作。ADB 文本输入仅支持部分可打印 ASCII 字符。
+
+### 中途补充要求或更换目标
+
+在 `guihorizon run --execute` 或 `guihorizon serve --device` 的电脑端审核提示下，决定怎样继续。以「规划北京南站到天坛公园的路线」为例。
+
+| 输入 | 执行器的处理 |
+| --- | --- |
+| `ADD 尽量少走路` | 保留起点和目的地，把补充要求与当前画面、已执行动作一起用于下一轮决策 |
+| `REPLACE 返回地图首页` | 用新目标替换原任务及其补充要求，保留已有操作历史和单独设置的约束 |
+| `EXECUTE` | 只批准当前提议。若页面或任务版本发生变化，将重新规划 |
+| 直接回车 | 停止执行，不触发当前动作 |
+
+补充或替换指令不会执行屏幕操作。下一步即使与原提议相同，也需重新确认。已执行的动作不会自动撤销。每次重规划都会占用一轮 `--max-steps` 预算。
+
+在 Python 中用 `from guihorizon import TaskUpdate` 导入更新类型。在 `confirm` 回调中返回 `TaskUpdate("尽量少走路")` 即可补充要求。明确换目标时返回 `TaskUpdate("返回地图首页", replace_goal=True)`。两种方式都使用 [TaskState](guihorizon/memory.py) 记录更新。[查看执行与回归测试](tests/test_agent.py)
 
 ## 复现与诊断
 

@@ -16,7 +16,7 @@ from guihorizon_server.host import start as start_service
 from .actions import Action
 from .agent import GUIHorizon
 from .android import AndroidDevice
-from .memory import TaskState
+from .memory import TaskState, TaskUpdate
 from .replay import compare_traces, inspect_trace
 from .sandbox import PROMPT, SCENARIOS, run_demo
 from .skills import Observation
@@ -73,15 +73,25 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _approve(action: Action, view: Observation) -> bool:
+def _approve(action: Action, view: Observation) -> bool | TaskUpdate:
     print(
         f"Check the device ({view.screen.width}x{view.screen.height}). "
         "Refuse payments, sends, deletions, orders and account changes.",
         file=sys.stderr,
     )
     print(json.dumps(asdict(action), ensure_ascii=True), file=sys.stderr)
-    print("Type EXECUTE to allow this one action: ", file=sys.stderr, end="", flush=True)
-    return sys.stdin.readline().strip() == "EXECUTE"
+    print(
+        "EXECUTE approves this action. ADD <detail> keeps the goal. "
+        "REPLACE <goal> changes it. Anything else stops: ",
+        file=sys.stderr,
+        end="",
+        flush=True,
+    )
+    reply = sys.stdin.readline().strip()
+    command, _, text = reply.partition(" ")
+    if command in {"ADD", "REPLACE"} and text.strip():
+        return TaskUpdate(text.strip(), replace_goal=command == "REPLACE")
+    return reply == "EXECUTE"
 
 
 def _demo(args: argparse.Namespace) -> int:

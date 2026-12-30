@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 from PIL import Image
 
 from guihorizon import GUIHorizon
-from guihorizon.cli import main
+from guihorizon.cli import _approve, main
 from guihorizon_server.host import process_next
 from guihorizon_server.service import DEMO_TASK, TaskInbox, serve
 
@@ -84,6 +84,39 @@ class HostTests(unittest.TestCase):
                 if not text.startswith("START"):
                     device.screenshot.assert_not_called()
                     policy.predict_raw.assert_not_called()
+
+    def test_terminal_feedback_during_paired_task(self):
+        policy = Mock()
+        policy.predict_raw.side_effect = ['{"action":"KEY_BACK"}'] * 3 + ['{"action":"STOP"}']
+        device = Mock(serial="synthetic")
+        device.screenshot.return_value = Image.new("RGB", (18, 32))
+        status = self.exchange(
+            "device",
+            "Plan trip",
+            "START\nADD Less walking\nREPLACE Show map\nEXECUTE\n",
+            _approve,
+            GUIHorizon(policy),
+            device,
+        )
+        self.assertEqual(
+            [c.args[1] for c in policy.predict_raw.call_args_list],
+            ["Plan trip", "Plan trip\n补充要求：Less walking", "Show map", "Show map"],
+        )
+        self.assertEqual((status["steps"], status["reason"]), (1, "model_stop"))
+        self.assertNotIn("Show map", json.dumps(status))
+        self.assertEqual(device.execute.call_count, 1)
+
+    def test_incomplete_feedback_declines_action(self):
+        for text in ("ADD ", "REPLACE", "EXECUTE later", ""):
+            with self.subTest(text=text):
+                policy, device = Mock(), Mock(serial="synthetic")
+                policy.predict_raw.return_value = '{"action":"KEY_BACK"}'
+                device.screenshot.return_value = Image.new("RGB", (18, 32))
+                status = self.exchange(
+                    "device", "Go back", f"START\n{text}\n", _approve, GUIHorizon(policy), device
+                )
+                self.assertEqual((status["steps"], status["reason"]), (0, "declined"))
+                device.execute.assert_not_called()
 
     def test_unknown_dispatch_never_retries_or_echoes_an_exception(self):
         policy = Mock()

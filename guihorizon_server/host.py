@@ -10,7 +10,7 @@ from collections.abc import Callable
 from guihorizon.actions import Action
 from guihorizon.agent import GUIHorizon
 from guihorizon.android import AndroidDevice
-from guihorizon.memory import TaskState
+from guihorizon.memory import TaskState, TaskUpdate
 from guihorizon.sandbox import run_demo
 from guihorizon.skills import Observation
 from guihorizon.telemetry import RunEvent
@@ -18,7 +18,7 @@ from guihorizon_llm.options import add_model_options, load_predictor, validate_m
 
 from .service import DEMO_TASK, TaskInbox, serve
 
-Review = Callable[[Action, Observation], bool]
+Review = Callable[[Action, Observation], bool | TaskUpdate]
 
 
 def configure(parser: argparse.ArgumentParser) -> None:

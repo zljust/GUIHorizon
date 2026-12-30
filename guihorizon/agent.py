@@ -19,7 +19,7 @@ from guihorizon_llm.qwen import QwenPredictor
 
 from .actions import Action, parse_action
 from .android import AndroidDevice, AndroidError
-from .memory import TaskState, private_file
+from .memory import TaskState, TaskUpdate, private_file
 from .skills import Observation, Skill, SkillRegistry
 from .telemetry import RunEvent
 
@@ -171,7 +171,7 @@ class GUIHorizon:
         adb: str = "adb",
         max_steps: int = 20,
         dry_run: bool = True,
-        confirm: Callable[[Action, Observation], bool] | None = None,
+        confirm: Callable[[Action, Observation], bool | TaskUpdate] | None = None,
         goal: Callable[[Observation], bool] | None = None,
         trace_path: str | Path | None = None,
         settle_seconds: float = 0.5,
@@ -179,6 +179,7 @@ class GUIHorizon:
     ) -> RunResult:
         """Preview by default. Each live step requires a fresh affirmative callback.
 
+        Return a TaskUpdate from confirm to replan without approving this action.
         max_steps bounds planning rounds, including invalid outputs and stale
         proposals. On ambiguous dispatch errors inspect the device before starting
         a new task. Device writes are never retried by this loop.
@@ -264,11 +265,15 @@ class GUIHorizon:
                 if last.kind != "wait" and (state.binding, last) in seen:
                     return finish("repeated_action")
                 observer.begin("approval")
-                if confirm(last, before) is not True:
+                decision = confirm(last, before)
+                if isinstance(decision, TaskUpdate):
+                    state.apply_update(decision)
+                elif decision is not True:
                     observer.emit("declined")
                     return finish("declined")
 
-                # Discard consent if the page or requirements changed during review.
+                # An update never authorizes input. The version check below also
+                # catches callers revising the state directly during confirmation.
                 fresh = _capture(target)
                 current = _binding(target.serial, fresh)
                 if current != state.binding or state.version != before.version:
