@@ -9,7 +9,7 @@ from dataclasses import FrozenInstanceError
 from http.client import HTTPConnection
 from unittest.mock import patch
 
-from guihorizon.service import DEMO_TASK, TaskInbox, serve
+from guihorizon_server.service import DEMO_TASK, TaskInbox, serve
 
 
 class ServiceTests(unittest.TestCase):
@@ -60,7 +60,7 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(self.request(headers={"Origin": "http://localhost:8765"})[0], 200)
 
     def test_bad_codes_enter_temporary_cooldown(self):
-        with patch("guihorizon.service.monotonic", return_value=15) as clock:
+        with patch("guihorizon_server.service.monotonic", return_value=15) as clock:
             for _ in range(5):
                 self.assertEqual(self.post("private", headers={"Authorization": "bad"})[0], 401)
             self.assertEqual(self.request()[0], 429)

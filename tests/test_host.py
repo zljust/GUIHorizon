@@ -11,8 +11,8 @@ from PIL import Image
 
 from guihorizon import GUIHorizon
 from guihorizon.cli import main
-from guihorizon.host import process_next
-from guihorizon.service import DEMO_TASK, TaskInbox, serve
+from guihorizon_server.host import process_next
+from guihorizon_server.service import DEMO_TASK, TaskInbox, serve
 
 
 class HostTests(unittest.TestCase):
@@ -48,7 +48,7 @@ class HostTests(unittest.TestCase):
 
     def test_demo_uses_its_own_state_verifier(self):
         review = Mock()
-        with patch("guihorizon.host.AndroidDevice") as adb:
+        with patch("guihorizon_server.host.AndroidDevice") as adb:
             status = self.exchange("demo", DEMO_TASK, "", review)
         self.assertEqual(
             (status["status"], status["steps"], status["reason"]), ("completed", 3, "verified")
@@ -117,7 +117,7 @@ class HostTests(unittest.TestCase):
                 self.subTest(args=args),
                 redirect_stderr(io.StringIO()),
                 patch("sys.stdin", io.StringIO()),
-                patch("guihorizon.host.AndroidDevice") as adb,
+                patch("guihorizon_server.host.AndroidDevice") as adb,
                 self.assertRaises(SystemExit) as error,
             ):
                 main(["serve", *args])

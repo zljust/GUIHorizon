@@ -102,7 +102,7 @@ class RuntimeEventsTests(unittest.TestCase):
         with (
             redirect_stdout(out),
             patch("guihorizon.cli.AndroidDevice") as android,
-            patch("guihorizon.cli.GUIHorizon.from_pretrained") as load,
+            patch("guihorizon.cli.load_predictor") as load,
         ):
             self.assertEqual(main(list(args)), 0)
             android.assert_not_called()

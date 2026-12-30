@@ -31,7 +31,7 @@ class AndroidTests(unittest.TestCase):
         self.rotation = b"SurfaceOrientation: 0\n"
         self.commands = []
         self.launch = b"Status: ok\n"
-        mock = patch("guihorizon.android.subprocess.run", side_effect=self.adb)
+        mock = patch("guihorizon.android.adb.subprocess.run", side_effect=self.adb)
         self.run = mock.start()
         self.addCleanup(mock.stop)
 
@@ -128,7 +128,7 @@ class AndroidTests(unittest.TestCase):
     def test_wait_and_stop_are_local(self):
         device = AndroidDevice()
         self.run.reset_mock()
-        with patch("guihorizon.android.time.sleep") as sleep:
+        with patch("guihorizon.android.adb.time.sleep") as sleep:
             device.execute(Action("wait", duration=0.5), expected_size=(100, 200))
             device.execute(Action("stop"), expected_size=(100, 200))
             sleep.assert_called_once_with(0.5)

@@ -4,9 +4,9 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from guihorizon.service import DEMO_TASK, TaskInbox, serve
+from guihorizon_server.service import DEMO_TASK, TaskInbox, serve
 
-APP = Path(__file__).resolve().parents[1] / "android/app/src/main"
+APP = Path(__file__).resolve().parents[1] / "guihorizon_client/android/app/src/main"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 
 

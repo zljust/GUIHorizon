@@ -9,11 +9,13 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
+from guihorizon_llm.options import add_model_options, load_predictor, validate_model_options
+from guihorizon_server.host import configure as configure_service
+from guihorizon_server.host import start as start_service
+
 from .actions import Action
 from .agent import GUIHorizon
 from .android import AndroidDevice
-from .host import configure as configure_service
-from .host import start as start_service
 from .memory import TaskState
 from .replay import compare_traces, inspect_trace
 from .sandbox import PROMPT, SCENARIOS, run_demo
@@ -43,13 +45,7 @@ def _parser() -> argparse.ArgumentParser:
     devices = commands.add_parser("devices", help="List authorized ADB devices")
     devices.add_argument("--adb", default="adb")
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--model", required=True, type=Path, help="Local adapter or model folder")
-    common.add_argument("--base-model", type=Path, help="Local base model for the adapter")
-    common.add_argument("--compute", default="auto", help="auto, cpu, cuda or cuda:N")
-    common.add_argument(
-        "--dtype", choices=["auto", "float32", "float16", "bfloat16"], default="auto"
-    )
-    common.add_argument("--max-new-tokens", type=int, default=384)
+    add_model_options(common)
     predict = commands.add_parser("predict", parents=[common], help="Predict one action")
     predict.add_argument("--image", required=True, type=Path)
     predict.add_argument("--instruction", required=True)
@@ -150,6 +146,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "devices":
             print(json.dumps(AndroidDevice.devices(args.adb)))
             return 0
+        validate_model_options(args)
         if args.command == "predict":
             if not args.image.is_file():
                 raise FileNotFoundError(f"Screenshot not found: {args.image}")
@@ -162,13 +159,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.save_state and (args.save_state.exists() or args.save_state.is_symlink()):
                 raise ValueError("Choose a new file for --save-state.")
             target = AndroidDevice(args.device, adb=args.adb)
-        agent = GUIHorizon.from_pretrained(
-            args.model,
-            base_model=args.base_model,
-            device=args.compute,
-            dtype=args.dtype,
-            max_new_tokens=args.max_new_tokens,
-        )
+        agent = GUIHorizon(load_predictor(args))
         if args.command == "predict":
             print(json.dumps(agent.predict(args.image, args.instruction).to_history()))
             return 0

@@ -15,10 +15,11 @@ from typing import Any, Protocol
 
 from PIL.Image import Image
 
+from guihorizon_llm.qwen import QwenPredictor
+
 from .actions import Action, parse_action
 from .android import AndroidDevice, AndroidError
 from .memory import TaskState, private_file
-from .model import QwenPredictor
 from .skills import Observation, Skill, SkillRegistry
 from .telemetry import RunEvent
 

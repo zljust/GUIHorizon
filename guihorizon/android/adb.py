@@ -11,7 +11,7 @@ import time
 
 from PIL import Image
 
-from .actions import Action
+from ..actions import Action
 
 
 class AndroidError(RuntimeError):

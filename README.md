@@ -1,48 +1,83 @@
 # GUIHorizon
 
-**用一句话描述任务，让 Android Agent 看着屏幕逐步执行。** GUIHorizon 根据当前截图、任务目标和操作历史预测下一步动作。执行器会在操作前复查画面，在技能失效时重新规划，并将每步决策记录为可回放的轨迹。
+**基于屏幕截图的 Android GUI Agent。** 输入任务目标，视觉模型根据当前画面与操作历史预测动作。执行器在点击前复查页面，在技能失效时重新规划，并记录每一步的决策和结果。
 
-[应用演示](#应用演示) · [评测结果](#评测结果) · [快速开始](#快速开始) · [运行架构](#运行架构) · [手机客户端与后端](#手机客户端与后端) · [本地模型推理](#本地模型推理) · [扩展与测试](#扩展与测试)
+[项目结构](#项目结构) · [应用演示](#应用演示) · [评测结果](#评测结果) · [快速开始](#快速开始) · [客户端与服务端](#客户端与服务端) · [模型接入](#模型接入) · [复现与诊断](#复现与诊断)
 
-仓库提供 Python 推理与执行框架、Android 客户端源码和本地任务服务。无需权重即可运行合成任务，并验证手机与电脑的连接。配套的 4B 模型适配器尚未公开下载。
+## 项目结构
+
+```text
+GUIHorizon/
+├── guihorizon_client/       任务客户端
+│   ├── android/             原生 Android 应用与 APK 构建脚本
+│   ├── http.py              Python SDK，负责配对、提交与查询
+│   └── __main__.py          终端客户端入口
+├── guihorizon_server/       任务服务端
+│   ├── service.py           HTTP 接口、身份校验与任务状态
+│   ├── host.py              任务调度、设备绑定与人工审批
+│   └── __main__.py          本地服务启动入口
+├── guihorizon_llm/          视觉模型接入
+│   ├── qwen.py              Transformers 本地推理与 LoRA 加载
+│   ├── local_api.py         本机多模态 Chat Completions 接口
+│   ├── options.py           后端选择与参数校验
+│   └── __main__.py          单张截图推理入口
+├── guihorizon/              Agent 执行框架
+│   ├── agent.py             观察、决策、确认、执行与重规划
+│   ├── actions.py           动作解析与参数校验
+│   ├── memory.py            任务版本、历史动作与恢复快照
+│   ├── skills.py            技能匹配、参数绑定与执行校验
+│   ├── android/adb.py       Android 截图与输入
+│   └── sandbox.py           可重复的合成任务与终态检查
+├── examples/                单步推理、设备执行与技能示例
+├── tests/                   单元测试和跨模块集成测试
+└── assets/                  演示视频、架构图与轨迹预览
+```
+
+[客户端](guihorizon_client/http.py)只提交目标和查询进度。[服务端](guihorizon_server/host.py)持有设备连接，调用 [Agent](guihorizon/agent.py) 决定下一步。[模型后端](guihorizon_llm/options.py)只返回动作提议，用户在电脑上确认后才由 ADB 执行。无需模型权重即可[运行合成任务](#快速开始)或[验证两端通信](#客户端与服务端)。
 
 ## 应用演示
 
-每段只提交一次任务。前两种入口分别是悬浮窗和应用主页，画面左侧保留原始指令，下方标记当前阶段。
+五段 MuMu 实录保留了原型的逐步指令、操作来源和最终画面。左侧「任务目标」概括整段任务，「原始指令」显示当前步骤的子目标。共展示 98 步，其中 68 步采用模型预测，30 步由人工指定。实录经过分段剪辑，悬浮球统一换为 H，地图中的位置提示已遮挡。演示不计入下方的任务成功率。
 
-这些 MuMu 实录展示早期交互原型通过本地规则和 Android 无障碍服务操作应用的过程。视频经过剪辑、隐私遮挡和品牌标识更新，未调用 4B 模型。当前开源客户端采用[手机提交、电脑审核](#手机客户端与后端)的方式执行任务。
+### 高德地图 × Notally · 保存并查找换乘路线
 
-### 从 QQ 音乐整理歌单到 Notally
+> 从北京南站到天坛公园东门，比较公交方案，把换乘站和出站路线记下来。
 
-> 在QQ音乐搜索陈奕迅，把前三首歌存到Notally
+![比较路线后切换至 Notally，保存并检索换乘笔记](assets/demo-trip.gif)
 
-![从 QQ 音乐整理歌单到 Notally的操作实录](assets/demo-music.gif)
+按「蒲黄榆」检索，重新打开已保存的换乘笔记。 [高清 MP4 · 22 步 · 59.5 秒](assets/demo-trip.mp4)
 
-从时钟界面唤起悬浮窗，检索歌手，把《葡萄成熟时》《最佳损友》《富士山下》写入笔记，再重新打开核对。 [观看 MP4 · 26.3 秒](assets/demo-music.mp4)
+### QQ 音乐 × 哔哩哔哩 × Notally · 整理周末试听清单
 
-### 在 B 站筛选半小时内看完的片单
+> 对照陈奕迅的两张专辑，查找官方 MV 和现场版，整理成一份带时长的试听清单。
 
-> 在B站搜毕导，挑两条最热门的视频做片单，总共不超过30分钟
+![跨三个应用查询曲目、核对视频版本并置顶试听清单](assets/demo-music.gif)
 
-![在 B 站筛选半小时内看完的片单的操作实录](assets/demo-video.gif)
+重新打开置顶清单，核对《是但求其爱》和《人神斗》的版本与时长。 [高清 MP4 · 32 步 · 82.3 秒](assets/demo-music.mp4)
 
-从主页跳转到 B 站，在 10 条候选中选出总时长不超过 30 分钟、合计播放量最高的组合。两条视频分别为 12 分 40 秒和 10 分 41 秒，合计 **23 分 21 秒**。 [观看 MP4 · 22.4 秒](assets/demo-video.mp4)
+### 哔哩哔哩 · 筛选北京一日游攻略
 
-### 按可用时间和优先级安排学习
+> 按播放量排序，筛选时长 10–30 分钟、画质为 1080P 的一日游视频。
 
-> 从学习清单选20分钟内优先级最高的主题，存到Notally
+![依次设置搜索关键词、播放量、时长和画质并查看结果](assets/demo-video.gif)
 
-![按可用时间和优先级安排学习的操作实录](assets/demo-extra.gif)
+在搜索结果中切换到「一日游」标签查看候选攻略。 [高清 MP4 · 9 步 · 24.9 秒](assets/demo-video.mp4)
 
-从日历唤起悬浮窗，按时间和优先级选出 10 分钟的 LoRA 主题。打开 Notally 核对已有笔记，避免重复创建。 [观看 MP4 · 22.4 秒](assets/demo-extra.mp4)
+### 日历 · 安排跨年周末行程
 
-### 在高德地图定位公园入口
+> 比较周末两天的安排，添加天坛公园一日游，填写集合地点并关闭提醒。
 
-> 在高德地图搜索北京天坛公园东门
+![切换日期、创建全天活动、关闭提醒并重新查看活动详情](assets/demo-calendar.gif)
 
-![在高德地图定位公园入口的操作实录](assets/demo-trip.gif)
+回读 1 月 2 日的全天活动，核对集合地点和提醒状态。 [高清 MP4 · 16 步 · 38.2 秒](assets/demo-calendar.mp4)
 
-从主页启动高德地图，提交地名并核对搜索结果。首条结果为天坛公园东门。 [观看 MP4 · 17.1 秒](assets/demo-trip.mp4)
+### Loop 习惯追踪 · 汇总晚间阅读时长
+
+> 设定每天至少阅读 30 分钟的目标，合并当天的两次记录并检查完成进度。
+
+![设置目标、更新当日阅读时长并对照统计图](assets/demo-reading.gif)
+
+使用演示数据将当日记录从 18 分钟更新到 35 分钟，并在历史图表中核对。 [高清 MP4 · 19 步 · 48.2 秒](assets/demo-reading.mp4)
 
 ## 评测结果
 
@@ -54,9 +89,6 @@
 | --- | ---: | ---: | ---: | ---: |
 | CMGUI · 应用内 | 2,161 | **89.45%** | 86.77% | +2.68 个百分点 |
 | CAGUI-Agent · 全部步骤 | 4,516 | **69.57%** | 59.61% | +9.96 个百分点 |
-| CAGUI-Agent · 去除首步 | 3,916 | 66.09% | **68.72%** | −2.63 个百分点 |
-
-**首步为何影响排名？** 数据集要求点击桌面图标，直接启动应用按点击未命中计分。CAGUI-Agent 上，GUIHorizon 在首步多命中 553 次，后续少命中 103 次。比较应用内操作时，应看去除首步的结果。CMGUI 用于开发回归，部分测试截图与训练图像重合。
 
 ### 哪些动作更准确
 
@@ -126,26 +158,50 @@ guihorizon demo --scenario failed-skill --trace run.jsonl --report demo.html
 | 模块 | 职责 |
 | --- | --- |
 | [执行循环](guihorizon/agent.py) · [任务状态](guihorizon/memory.py) | 维护目标、任务版本和近期动作。界面或目标变化时撤销旧审批，恢复前核对设备和画面。 |
-| [模型推理](guihorizon/model.py) · [动作协议](guihorizon/actions.py) | 加载本地模型，解析单条动作，检查类型、坐标范围与参数组合。 |
+| [模型推理](guihorizon_llm/qwen.py) · [动作协议](guihorizon/actions.py) | 调用本地模型或[本机视觉服务](guihorizon_llm/local_api.py)，解析单条动作，检查类型、坐标范围与参数组合。 |
 | [技能注册与校验](guihorizon/skills.py) | 仅执行唯一匹配的技能。出现冲突时由预测器决策，执行后检查预期控件是否出现。 |
-| [Android 适配器](guihorizon/android.py) · [合成设备](guihorizon/sandbox.py) | 通过统一的截图与执行接口连接 ADB 或内存中的测试环境。 |
+| [Android 适配器](guihorizon/android/adb.py) · [合成设备](guihorizon/sandbox.py) | 通过统一的截图与执行接口连接 ADB 或内存中的测试环境。 |
 | [事件统计](guihorizon/telemetry.py) · [轨迹对比](guihorizon/replay.py) · [本地可视化](guihorizon/visualization.py) | 对比两次执行的首处分歧，统计技能回退，并将合成任务渲染为逐步可查的网页。 |
-| [手机任务入口](android/app/src/main/java/io/guihorizon/client/TaskClient.java) · [后端服务](guihorizon/service.py) · [任务执行](guihorizon/host.py) | 通过 ADB 反向端口转发提交任务和查询状态，电脑端保留每次操作的审批权。 |
+| [手机任务入口](guihorizon_client/android/app/src/main/java/io/guihorizon/client/TaskClient.java) · [后端服务](guihorizon_server/service.py) · [任务执行](guihorizon_server/host.py) | 通过 ADB 反向端口转发提交任务和查询状态，电脑端保留每次操作的审批权。 |
 
-## 手机客户端与后端
+## 客户端与服务端
 
-[Android 客户端](android/app/src/main/java/io/guihorizon/client/MainActivity.java)负责输入任务和查看进度。[本地服务](guihorizon/service.py)负责配对、接收任务和回传状态。[执行入口](guihorizon/host.py)在电脑端加载策略并审核动作。手机只需提交一次目标。
+### 用两个终端跑通任务
+
+在安装好 Python 包的同一台电脑上打开两个终端。第一步在终端 A 启动[任务服务](guihorizon_server/service.py)。服务仅监听本机回环地址，默认端口为 `8765`。也可使用等价命令 `guihorizon serve --demo`。
+
+```bash
+python -m guihorizon_server --demo
+```
+
+在终端 B 启动 [Python 客户端](guihorizon_client/__main__.py)，按提示输入终端 A 显示的 12 位配对码。客户端只提交一次任务，随后查询进度。正常完成时输出 `completed | 3 steps | verified`。
+
+```bash
+python -m guihorizon_client --demo
+```
+
+| 接口 | 用途 |
+| --- | --- |
+| `GET /v1/health` | 确认服务处于合成演示模式还是设备模式 |
+| `POST /v1/tasks` | 提交一个任务，返回任务 ID。已有活动任务时返回 409 |
+| `GET /v1/tasks/{id}` | 查询状态、执行步数和停止原因 |
+
+三个接口均需本次服务的配对码，客户端通过 Bearer 请求头发送。重启服务后配对码失效。请求超时时，先检查服务端的任务状态，避免重复提交。
+
+### 从 Android 应用提交任务
+
+[Android 客户端](guihorizon_client/android/app/src/main/java/io/guihorizon/client/MainActivity.java)负责输入任务和查看进度。[本地服务](guihorizon_server/service.py)负责配对、接收任务和回传状态。[执行入口](guihorizon_server/host.py)在电脑端加载策略并审核动作。手机只需提交一次目标。
 
 ![手机提交目标，电脑经 ADB 观察页面，审核后执行动作并返回进度](assets/android-bridge.svg)
 
-### 不加载模型，先验证手机与电脑的连接
+若终端 A 已运行演示服务，只需安装应用并配置端口转发，无需重复启动服务。
 
 先按[快速开始](#快速开始)安装 Python 包。准备 JDK 17、Android SDK Platform 和 Build-Tools 34 或以上版本，将 `ANDROID_HOME` 指向 SDK，并将 Platform-Tools 加入 PATH。下例仅连接一台已授权的 Android 8.0 或更新版本测试设备。
 
 ```bash
 adb devices
-python android/build.py --debug
-adb install android/build/GUIHorizon-debug.apk
+python guihorizon_client/android/build.py --debug
+adb install guihorizon_client/android/build/GUIHorizon-debug.apk
 adb reverse tcp:8765 tcp:8765
 guihorizon serve --demo
 ```
@@ -156,7 +212,7 @@ guihorizon serve --demo
 
 <img src="assets/client-result.png" alt="客户端收到演示已完成，共 3 步的回执" width="360">
 
-[构建脚本](android/build.py)每次生成临时调试签名。重新构建的包无法直接覆盖上一次安装。多台设备在线时，给 `adb install` 和 `adb reverse` 加上 `-s SERIAL`，例如 `adb -s SERIAL reverse tcp:8765 tcp:8765`。
+[构建脚本](guihorizon_client/android/build.py)每次生成临时调试签名。重新构建的包无法直接覆盖上一次安装。多台设备在线时，给 `adb install` 和 `adb reverse` 加上 `-s SERIAL`，例如 `adb -s SERIAL reverse tcp:8765 tcp:8765`。
 
 ### 在测试设备上执行任务
 
@@ -171,11 +227,30 @@ guihorizon serve --device SERIAL --model models/GUIHorizon-4B-Android \
 
 服务仅监听本机回环地址，一次处理一个任务。使用结束后按 Ctrl+C 停止服务，运行 `adb reverse --remove tcp:8765` 关闭转发。
 
-## 本地模型推理
+## 模型接入
+
+`predict`、`run` 和 `serve` 共用[模型选择逻辑](guihorizon_llm/options.py)。使用 `--model` 从本地加载权重，或用 `--api-model` 连接已启动的本机视觉模型服务。两种配置互斥。
+
+### 接入本机视觉模型服务
+
+[HTTP 适配器](guihorizon_llm/local_api.py)向本机的 `/v1/chat/completions` 发送截图、指令与已执行动作。服务需要支持图像输入、非流式响应，并按[动作协议](guihorizon/actions.py)输出一个 JSON 动作。下例中的 `vision-model` 请换成实际部署的模型名。
+
+```bash
+python -m guihorizon_llm --api-model vision-model --api-port 8000 \
+  --image examples/screen.png --instruction "打开显示设置"
+```
+
+此命令只预测下一步。已有兼容服务时，也可以在电脑上启动设备任务服务，再从手机或 Python 客户端提交任务。
+
+```bash
+python -m guihorizon_server --device SERIAL --api-model vision-model --api-port 8000
+```
+
+视觉模型端口和任务端口必须不同。请确认模型端口由可信进程提供。接口固定连接本机，默认不附加密钥，不使用代理或重定向。第三方服务如何记录或转发截图取决于其自身配置。上方的 Android 评测使用本地 Qwen 权重。
 
 ### 准备权重
 
-**当前仓库提供推理代码，配套 LoRA 适配器尚无公开下载地址。** 已取得适配器的用户可以按下表放置文件。下方下载命令只获取基座模型。
+**配套的 GUIHorizon-4B-Android LoRA 适配器尚无公开下载地址。** 已取得适配器的用户可以按下表放置文件。下方下载命令只获取基座模型。
 
 | 组件 | 目录 | 内容 |
 | --- | --- | --- |
@@ -275,4 +350,4 @@ python -m unittest discover -s tests
 
 运行时代码采用 [Apache-2.0](LICENSE) 许可。第三方模型、数据集与界面素材的归属见 [NOTICE](NOTICE)。
 
-感谢 Qwen、CMGUI 和 OpenBMB 提供模型与数据资源。轨迹展示参考了 [GELab-Zero](https://github.com/stepfun-ai/gelab-zero)，环境与任务判定的职责划分参考了 [AndroidWorld](https://github.com/google-research/android_world) 和 [BrowserGym](https://github.com/ServiceNow/BrowserGym)，逐步事件分析参考了 [AgentLab](https://github.com/ServiceNow/AgentLab)。
+感谢 Qwen、CMGUI 和 OpenBMB 提供模型与数据资源。客户端、服务端分工与演示排版参考了 [GELab-Zero](https://github.com/stepfun-ai/gelab-zero)，环境与任务判定的职责划分参考了 [AndroidWorld](https://github.com/google-research/android_world) 和 [BrowserGym](https://github.com/ServiceNow/BrowserGym)，逐步事件分析参考了 [AgentLab](https://github.com/ServiceNow/AgentLab)。

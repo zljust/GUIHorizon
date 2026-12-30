@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "guihorizon"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local GUI action prediction and supervised Android interaction"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -25,7 +25,11 @@ inference = [
 guihorizon = "guihorizon.cli:main"
 
 [tool.setuptools]
-packages = ["guihorizon"]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+include = ["guihorizon", "guihorizon.*", "guihorizon_client", "guihorizon_server", "guihorizon_llm"]
+namespaces = false
 
 [tool.ruff]
 line-length = 100

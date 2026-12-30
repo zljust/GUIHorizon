@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from guihorizon.model import QwenPredictor, _checkpoint, _prepare_image, _prompt
+from guihorizon_llm.qwen import QwenPredictor, _checkpoint, _prepare_image, _prompt
 
 
 class ModelInputTests(unittest.TestCase):
