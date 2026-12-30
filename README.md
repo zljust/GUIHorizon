@@ -2,7 +2,7 @@
 
 **GUIHorizon 是一个基于屏幕截图的 Android GUI Agent。** 视觉模型结合任务目标、当前画面和操作历史预测下一步动作。执行器在操作前复查页面，目标变化或技能失效时重新规划。
 
-[应用演示](#应用演示) · [评测结果](#评测结果) · [快速开始](#快速开始) · [运行架构](#运行架构) · [客户端与服务端](#客户端与服务端) · [模型接入](#模型接入) · [复现与诊断](#复现与诊断)
+[应用演示](#应用演示) · [评测结果](#评测结果) · [快速开始](#快速开始) · [下载权重](#准备权重) · [运行架构](#运行架构) · [客户端与服务端](#客户端与服务端) · [模型接入](#模型接入) · [复现与诊断](#复现与诊断)
 
 ## 应用演示
 
@@ -214,7 +214,7 @@ python -m guihorizon_server --device SERIAL --api-model vision-model --api-port 
 
 ### 准备权重
 
-**配套的 GUIHorizon-4B-Android LoRA 适配器尚无公开下载地址。** 已取得适配器的用户可以按下表放置文件。下方下载命令只获取基座模型。
+下载 [GUIHorizon-4B-Android LoRA v1.0.0](https://github.com/zljust/GUIHorizon/releases/download/lora-v1.0.0/GUIHorizon-4B-Android-LoRA.zip)，配合下表指定版本的 Qwen 基座使用。适配器根据任务指令、截图和操作历史预测下一步 Android 动作。
 
 | 组件 | 目录 | 内容 |
 | --- | --- | --- |
@@ -223,6 +223,11 @@ python -m guihorizon_server --device SERIAL --api-model vision-model --api-port 
 
 ```bash
 python -m pip install -r requirements.txt
+mkdir -p models
+curl -fL --retry 3 -o models/GUIHorizon-4B-Android-LoRA.zip \
+  https://github.com/zljust/GUIHorizon/releases/download/lora-v1.0.0/GUIHorizon-4B-Android-LoRA.zip
+echo "d33301c98e5d1fa732d6f6aa32ecb6c03cc484fb1dcbafabeca9a2838c9af9d1  models/GUIHorizon-4B-Android-LoRA.zip" | sha256sum -c -
+python -m zipfile -e models/GUIHorizon-4B-Android-LoRA.zip models/
 (cd models/GUIHorizon-4B-Android && sha256sum -c SHA256SUMS)
 hf download Qwen/Qwen3-VL-4B-Instruct --revision ebb281ec70b05090aa6165b016eac8ec08e71b17 --local-dir models/Qwen3-VL-4B-Instruct
 ```
