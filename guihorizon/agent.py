@@ -18,7 +18,8 @@ from PIL.Image import Image
 from guihorizon_llm.qwen import QwenPredictor
 
 from .actions import Action, parse_action
-from .android import AndroidDevice, AndroidError
+from .android import AndroidDevice, AndroidError, InputRejectedError, StaleScreenError
+from .experience import SkillMemory
 from .memory import TaskState, TaskUpdate, private_file
 from .skills import Observation, Skill, SkillRegistry
 from .telemetry import RunEvent
@@ -173,6 +174,7 @@ class GUIHorizon:
         dry_run: bool = True,
         confirm: Callable[[Action, Observation], bool | TaskUpdate] | None = None,
         goal: Callable[[Observation], bool] | None = None,
+        experience: SkillMemory | None = None,
         trace_path: str | Path | None = None,
         settle_seconds: float = 0.5,
         on_event: Callable[[RunEvent], None] | None = None,
@@ -184,6 +186,8 @@ class GUIHorizon:
         proposals. On ambiguous dispatch errors inspect the device before starting
         a new task. Device writes are never retried by this loop.
         """
+        if experience is not None and not isinstance(experience, SkillMemory):
+            raise TypeError("experience must be a SkillMemory.")
         if on_event is not None and not callable(on_event):
             raise TypeError("on_event must be callable.")
         if type(max_steps) is not int or max_steps < 1:
@@ -198,6 +202,9 @@ class GUIHorizon:
         if state.uncertain:
             raise ValueError("Inspect the device after an uncertain action. Start a new task.")
         target = device if device is not None else AndroidDevice(device_id, adb=adb)
+        validate_action = getattr(target, "validate_action", None)
+        episode = experience.begin() if experience is not None else None
+        episode_task = (state.version, state.instruction)
         start = state.executed
         last = None
         seen: set[tuple[str, Action]] = set()
@@ -217,7 +224,20 @@ class GUIHorizon:
         def observe() -> Observation:
             return Observation(state.instruction, frame.copy(), tuple(state.history), state.version)
 
+        def reached(view: Observation) -> bool:
+            return (
+                goal is not None
+                and goal(view) is True
+                and (state.version, state.instruction) == (view.version, view.instruction)
+            )
+
         def finish(reason: str) -> RunResult:
+            if (
+                reason == "verified"
+                and episode is not None
+                and episode_task == (state.version, state.instruction)
+            ):
+                episode.commit()
             observer.begin("termination")
             observer.version = state.version
             observer.emit(reason)
@@ -228,12 +248,18 @@ class GUIHorizon:
         with observer.monitor(), sink as trace:
             for step in range(1, max_steps + 1):
                 before = observe()
-                if goal is not None and goal(before) is True:
+                rotation = getattr(target, "observation_rotation", None)
+                if experience is not None and episode_task != (before.version, before.instruction):
+                    # This covers revisions both at approval and between planning rounds.
+                    episode = experience.begin()
+                    episode_task = (before.version, before.instruction)
+                if reached(before):
                     return finish("verified")
                 observer.step, observer.version = step, before.version
                 observer.kind = None
                 observer.begin("prediction")
-                plan = None if model_only else self.skills.select(before)
+                learned = episode.skill if episode is not None else None
+                plan = None if model_only else self.skills.select(before, learned=learned)
                 source = "skill" if plan else "model"
                 observer.source = source
                 try:
@@ -276,7 +302,11 @@ class GUIHorizon:
                 # catches callers revising the state directly during confirmation.
                 fresh = _capture(target)
                 current = _binding(target.serial, fresh)
-                if current != state.binding or state.version != before.version:
+                if (
+                    current != state.binding
+                    or (state.version, state.instruction) != (before.version, before.instruction)
+                    or rotation != getattr(target, "observation_rotation", None)
+                ):
                     observer.emit("stale")
                     frame, state.binding = fresh, current
                     log.info("Discarded stale approval. Replanning.")
@@ -287,17 +317,43 @@ class GUIHorizon:
                 # Keep the observation-to-input interval free of observer callbacks.
                 approval_ms = (time.perf_counter() - observer.started) * 1000
                 observer.begin("execution")
-                seen.add((current, last))
+                # Local rejections cannot have changed the device. Custom transports
+                # without a preflight hook keep the original execute-only contract.
+                if validate_action is not None:
+                    validate_action(last)
                 state.uncertain = True
-                target.execute(last, expected_size=fresh.size)
+                try:
+                    target.execute(last, expected_size=fresh.size)
+                except StaleScreenError:
+                    # No input was dispatched. Discard the proposal and its approval.
+                    state.uncertain = False
+                    observer.begin("approval")
+                    observer.emit("stale")
+                    frame = _capture(target)
+                    state.binding = _binding(target.serial, frame)
+                    if step == max_steps:
+                        return finish("stale")
+                    continue
+                except InputRejectedError:
+                    state.uncertain = False
+                    raise
+                seen.add((current, last))
                 state.record(last)
-                if settle_seconds:
-                    time.sleep(settle_seconds)
-                frame = _capture(target)
-                state.binding = _binding(target.serial, frame)
+                try:
+                    if settle_seconds:
+                        time.sleep(settle_seconds)
+                    frame = _capture(target)
+                    state.binding = _binding(target.serial, frame)
+                except (Exception, KeyboardInterrupt):
+                    # Acknowledged input must count even if its effect is unknown.
+                    observer.approved(approval_ms)
+                    observer.emit("unobserved")
+                    raise
                 state.uncertain = False
                 after = observe()
                 verified = plan.verified(before, after) if plan else None
+                if episode is not None and goal is not None:
+                    episode.record(before, last, after, predicted=plan is None)
                 if verified is False:
                     model_only = True
                     log.warning("Unverified skill effect. Disabling skills for this run.")
@@ -318,6 +374,6 @@ class GUIHorizon:
                     }
                     trace.write(json.dumps(event) + "\n")
                     trace.flush()
-                if step == max_steps and goal is not None and goal(after) is True:
+                if step == max_steps and reached(after):
                     return finish("verified")
         return finish("step_limit")

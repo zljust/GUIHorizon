@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from itertools import chain
 from typing import Any
 
 from PIL.Image import Image
@@ -71,10 +72,10 @@ class SkillRegistry:
         for skill in skills:
             self.register(skill)
 
-    def select(self, view: Observation) -> Proposal | None:
+    def select(self, view: Observation, *, learned: Skill | None = None) -> Proposal | None:
         found = None
         try:
-            for skill in self._skills.values():
+            for skill in chain(self._skills.values(), (learned,) if learned else ()):
                 params = skill.match(view)
                 if params is None:
                     continue

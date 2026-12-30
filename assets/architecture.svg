@@ -1,31 +1,109 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="372" viewBox="0 0 1080 372" role="img" aria-labelledby="title description">
-  <title id="title">GUIHorizon supervised Android loop</title>
-  <desc id="description">A screen and task go to a visual policy or a unique skill. A validated action can be previewed or reviewed on the device. The next capture updates history and verifies the skill.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="756" viewBox="0 0 1160 756" role="img" aria-labelledby="title desc">
+  <title id="title">GUIHorizon 的 Android 单步执行循环</title>
+  <desc id="desc">根据任务、版本、近期动作和截图优先匹配注册的技能或可选经验库。无法唯一匹配时由视觉模型提议一步。默认只预览。执行模式下每一步都要在电脑端审批，任务更新或画面变化时重新规划。复核通过后经 ADB 执行，重新观察并验证。技能验证失败后本次运行余下步骤仅用模型。STOP 仅表示停止。只有通过独立目标检查的轨迹才能进入可选经验库。</desc>
   <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#426179"/></marker>
-    <style>text{font-family:system-ui,sans-serif;fill:#132f46;text-anchor:middle}.h{font-weight:650;font-size:19px}.s{font-size:16px;fill:#385870}.wire{fill:none;stroke:#426179;stroke-width:2;marker-end:url(#arrow)}</style>
+    <style>
+      text { font-family:"Noto Sans CJK SC","PingFang SC","Microsoft YaHei","WenQuanYi Micro Hei",sans-serif;fill:#193340;font-size:20px }
+      .title { font-size:31px;font-weight:700;letter-spacing:.4px }
+      .head { font-size:24px;font-weight:700 }
+      .sub { fill:#415c68 }
+      .green { fill:#086753 }
+      .label { font-size:18px;font-weight:600;fill:#156653 }
+      .plain { font-size:18px;fill:#405c67 }
+      .small { font-size:18px;fill:#2d5362 }
+      .command { font-family:"DejaVu Sans Mono",Consolas,monospace;font-weight:700;font-size:18px }
+      .box { fill:#fff;stroke:#c4d3d8;stroke-width:1.6 }
+      .key { fill:#e6f5ef;stroke:#78b6a5;stroke-width:1.8 }
+      .flow { stroke:#216e60;stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round;marker-end:url(#next) }
+      .return { stroke:#486d80;stroke-width:2.3;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:7 6;marker-end:url(#back) }
+      .symbol { fill:none;stroke:#106e58;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round }
+    </style>
+    <marker id="next" viewBox="0 0 12 12" refX="10.5" refY="6" markerWidth="6" markerHeight="6" orient="auto"><path fill="#216e60" d="M1 1L11 6L1 11Z"/></marker>
+    <marker id="back" viewBox="0 0 12 12" refX="10.5" refY="6" markerWidth="6" markerHeight="6" orient="auto"><path fill="#486d80" d="M1 1L11 6L1 11Z"/></marker>
   </defs>
-  <rect width="1080" height="372" rx="20" fill="#f4f8fb"/>
-  <g stroke="#b3c9d9" stroke-width="1.5" fill="#ffffff">
-    <rect x="28" y="114" width="196" height="112" rx="14"/>
-    <rect x="278" y="36" width="240" height="96" rx="14"/>
-    <rect x="278" y="197" width="240" height="96" rx="14"/>
-    <rect x="572" y="114" width="196" height="112" rx="14"/>
-    <rect x="826" y="36" width="224" height="96" rx="14" fill="#d7f5ec" stroke="#48a38c"/>
-    <rect x="826" y="197" width="224" height="96" rx="14"/>
+
+  <rect width="1160" height="756" rx="20" fill="#f6f9f9"/>
+  <text class="title" x="60" y="58">Android 单步执行循环</text>
+  <text class="sub" x="1100" y="56" text-anchor="end">每次只提议一个动作，命中 Skill 也要逐步确认</text>
+
+  <!-- Route a fresh observation to a single proposal. -->
+  <g class="flow">
+    <path d="M320 163H387"/>
+    <path d="M723 154H838"/>
+    <path d="M555 245V311"/>
+    <path d="M723 361H771Q782 361 782 350V221Q782 210 793 210H838"/>
+    <path d="M970 245V311"/>
+    <path d="M1101 167H1119Q1134 167 1134 182V515Q1134 530 1119 530H1103"/>
+    <path d="M839 530H725"/>
+    <path d="M387 530H322"/>
+    <path d="M190 462V247"/>
   </g>
-  <g class="wire">
-    <path d="M224 160H250V84H277"/><path d="M224 180H250V245H277"/>
-    <path d="M518 84H545V160H571"/><path d="M518 245H545V180H571"/>
-    <path d="M768 160H798V84H825"/><path d="M768 180H798V245H825"/>
-    <path d="M938 293V332H677"/><path d="M398 332H126V227"/>
+  <g class="return">
+    <path d="M970 598V639Q970 654 955 654H44Q26 654 26 636V179Q26 163 42 163H58"/>
   </g>
-  <text class="h" x="126" y="148">Observe</text>
-  <text class="s" x="126" y="178">Task + screen</text><text class="s" x="126" y="201">Recent actions</text>
-  <text class="h" x="398" y="76">Qwen3-VL + LoRA</text><text class="s" x="398" y="105">One JSON action</text>
-  <text class="h" x="398" y="237">Optional skill</text><text class="s" x="398" y="266">One unique match</text>
-  <text class="h" x="670" y="148">Validate</text><text class="s" x="670" y="178">Type and bounds</text><text class="s" x="670" y="201">Stop or repeat</text>
-  <text class="h" x="938" y="76">Preview</text><text class="s" x="938" y="105">Default · no input</text>
-  <text class="h" x="938" y="237">Confirm each step</text><text class="s" x="938" y="266">Recheck → ADB input</text>
-  <text class="s" x="538" y="338">Capture · verify · update history</text>
+  <path d="M555 598V654" fill="none" stroke="#486d80" stroke-width="2.3" stroke-dasharray="7 6" stroke-linecap="round"/>
+  <circle cx="555" cy="654" r="4.2" fill="#486d80"/>
+
+  <rect class="box" x="60" y="96" width="260" height="149" rx="13"/>
+  <rect class="key" x="389" y="96" width="333" height="149" rx="13"/>
+  <rect class="box" x="389" y="313" width="333" height="98" rx="13"/>
+  <rect class="box" x="840" y="96" width="260" height="149" rx="13"/>
+  <rect class="box" x="840" y="313" width="260" height="98" rx="13"/>
+  <rect class="key" x="840" y="464" width="260" height="134" rx="13"/>
+  <rect class="box" x="389" y="464" width="333" height="134" rx="13"/>
+  <rect class="box" x="60" y="464" width="260" height="134" rx="13"/>
+
+  <g text-anchor="middle">
+    <text class="head" x="190" y="141">观察任务状态</text>
+    <text class="sub" x="190" y="181">任务目标与版本</text>
+    <text class="sub" x="190" y="214">近期动作及当前截图</text>
+
+    <text class="head green" x="555" y="141">优先匹配 Skill</text>
+    <text class="sub" x="555" y="181">根据目标和画面检索</text>
+    <text class="sub" x="555" y="214">已注册技能或可选经验库</text>
+    <text class="label" x="781" y="138">唯一命中</text>
+    <text class="head" x="555" y="353">视觉模型推理</text>
+    <text class="sub" x="555" y="388">本地 Qwen3-VL 或兼容 API</text>
+
+    <text class="head" x="970" y="141">单步动作提议</text>
+    <text class="sub" x="970" y="181">校验动作类型与参数</text>
+    <text class="sub" x="970" y="214">拦截越界坐标</text>
+    <text class="head" x="970" y="353">预览后停止</text>
+    <text class="sub" x="970" y="388">不向设备发送操作</text>
+
+    <text class="head green" x="970" y="504">电脑端逐步审批</text>
+    <text class="sub" x="970" y="542"><tspan class="command">EXECUTE</tspan> 仅批准本步</text>
+    <text class="sub" x="970" y="575">拒绝则停止</text>
+    <text class="head" x="555" y="504">复核后执行</text>
+    <text class="sub" x="555" y="542">画面与任务版本均未变化</text>
+    <text class="sub" x="555" y="575">才通过 ADB 执行操作</text>
+    <text class="head" x="190" y="504">观察执行结果</text>
+    <text class="sub" x="190" y="542">重新截图并更新历史</text>
+    <text class="sub" x="190" y="575">验证 Skill 的预期效果</text>
+  </g>
+
+  <text class="label" x="574" y="285">未命中或有歧义</text>
+  <text class="label" x="988" y="285">默认</text>
+  <path d="M1109 436H1134" fill="none" stroke="#216e60" stroke-width="2"/>
+  <circle cx="1134" cy="436" r="3.7" fill="#216e60"/>
+  <text class="label" x="1100" y="443" text-anchor="end"><tspan class="command">--execute</tspan> 执行模式</text>
+  <rect x="65" y="303" width="250" height="100" fill="#f6f9f9"/>
+  <g text-anchor="middle">
+    <text class="label" x="190" y="328">进入下一轮</text>
+    <text class="plain" x="190" y="361">若 Skill 验证失败</text>
+    <text class="plain" x="190" y="388">余下步骤仅用模型</text>
+  </g>
+  <text class="small" x="61" y="637" font-weight="700">丢弃提议，重新规划</text>
+  <text class="small" x="537" y="637" text-anchor="end">画面或版本变化</text>
+  <text class="small" x="952" y="637" text-anchor="end"><tspan class="command">ADD / REPLACE</tspan> 更新任务</text>
+
+  <path d="M60 683H1100" stroke="#cad8da" stroke-width="1.4"/>
+  <g class="symbol">
+    <circle cx="74" cy="716" r="11"/><path d="M69 716L73 720L80 712"/>
+    <path d="M530 706H552V726H530Z M535 712H547M535 718H544"/>
+  </g>
+  <text x="98" y="723" font-weight="700">完成判定</text>
+  <text class="plain" x="195" y="723">STOP 仅表示停止，目标需独立验证</text>
+  <text x="566" y="723" font-weight="700">经验积累</text>
+  <text class="plain" x="663" y="723">可选经验库仅收录通过独立目标检查的轨迹</text>
 </svg>

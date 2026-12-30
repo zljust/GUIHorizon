@@ -5,12 +5,12 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from PIL import Image
 
 from guihorizon import Action, GUIHorizon, Skill, TaskState, TaskUpdate
-from guihorizon.android import AndroidError
+from guihorizon.android import AndroidDevice, AndroidError
 
 TAP = '{"action":"CLICK","touch_coord":[250,500]}'
 BACK = '{"action":"KEY_BACK"}'
@@ -153,6 +153,58 @@ class AgentTests(unittest.TestCase):
             self.live()
         self.assertEqual(self.device.screenshot.call_count, 4)
         self.device.execute.assert_not_called()
+
+    def test_unsupported_adb_text_leaves_a_resumable_snapshot(self):
+        state = TaskState("Search")
+        self.predictor.predict_raw.return_value = '{"action":"TYPE","text":"天坛公园"}'
+        with (
+            patch.object(AndroidDevice, "devices", return_value=["primary"]),
+            patch.object(AndroidDevice, "_capture", return_value=self.screen),
+            patch.object(AndroidDevice, "_rotation", return_value=0),
+            patch.object(AndroidDevice, "_adb") as send,
+        ):
+            self.device = AndroidDevice()
+            with self.assertRaises(AndroidError):
+                self.live(state)
+            send.assert_not_called()
+        self.assertFalse(state.uncertain)
+        self.assertEqual((state.executed, state.history), (0, []))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "state.json"
+            state.save(path)
+            restored = TaskState.load(path)
+            self.assertEqual(restored, state)
+
+    def test_rotation_during_approval_invalidates_identical_pixels(self):
+        with (
+            patch.object(AndroidDevice, "devices", return_value=["primary"]),
+            patch.object(AndroidDevice, "_capture", return_value=self.screen),
+            patch.object(AndroidDevice, "_rotation", side_effect=[0, 2]),
+            patch.object(AndroidDevice, "_adb") as send,
+        ):
+            self.device = AndroidDevice()
+            result = self.live(max_steps=1)
+            self.assertEqual((result.reason, result.steps), ("stale", 0))
+            self.assertFalse(result.state.uncertain)
+            send.assert_not_called()
+
+    def test_final_screen_change_replans_and_requires_fresh_consent(self):
+        self.predictor.predict_raw.side_effect = [TAP, BACK]
+        frames = [self.screen, self.screen, self.changed] + [self.changed] * 4
+        with (
+            patch.object(AndroidDevice, "devices", return_value=["primary"]),
+            patch.object(AndroidDevice, "_capture", side_effect=frames),
+            patch.object(AndroidDevice, "_rotation", return_value=0),
+            patch.object(AndroidDevice, "_adb", return_value=b"") as send,
+        ):
+            self.device = AndroidDevice()
+            result = self.live(max_steps=2)
+        self.assertEqual(result.steps, 1)
+        self.assertFalse(result.state.uncertain)
+        self.assertEqual(result.state.history, [Action("back")])
+        self.assertEqual(self.confirm.call_count, 2)
+        self.assertEqual(self.confirm.call_args.args[1].screen, self.changed)
+        send.assert_called_once_with("shell", "input keyevent KEYCODE_BACK")
 
     def test_ambiguous_write_blocks_retry_and_resume(self):
         state = TaskState("test")

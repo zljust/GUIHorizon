@@ -12,7 +12,8 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from guihorizon.actions import Action
+import guihorizon.android as android
+from guihorizon.actions import Action, parse_action
 from guihorizon.android import AndroidDevice, AndroidError
 
 
@@ -88,21 +89,118 @@ class AndroidTests(unittest.TestCase):
                 device.execute(action, expected_size=frame.size)
                 self.assertEqual(self.commands[-1], ["input", *expected])
 
+    def test_native_coordinates_preserve_pixel_boundaries_and_floor(self):
+        device = AndroidDevice()
+        self.capture = png((720, 200))
+        action = parse_action('{"action":"SWIPE","touch_coord":[175,145],"lift_coord":[174,144]}')
+        device.execute(action, expected_size=device.screenshot().size)
+        self.assertEqual(self.commands, [["input", "swipe", "126", "29", "125", "28", "350"]])
+
+    def test_final_capture_rejects_a_single_changed_pixel(self):
+        device = AndroidDevice()
+        frame = device.screenshot()
+        frame.putpixel((0, 0), (1, 2, 3))
+        buf = io.BytesIO()
+        frame.save(buf, "PNG")
+        self.capture = buf.getvalue()
+        with self.assertRaises(AndroidError) as error:
+            device.execute(Action("back"), expected_size=frame.size)
+        self.assertIsInstance(error.exception, android.StaleScreenError)
+        self.assertIsInstance(error.exception, android.InputRejectedError)
+        with self.assertRaises(android.InputRejectedError):
+            device.execute(Action("back"), expected_size=frame.size)
+        self.assertEqual(self.commands, [])
+
+    def test_equivalent_png_encodings_are_the_same_screen(self):
+        device = AndroidDevice()
+        frame = device.screenshot()
+        buf = io.BytesIO()
+        frame.save(buf, "PNG", compress_level=0)
+        self.assertNotEqual(self.capture, buf.getvalue())
+        self.capture = buf.getvalue()
+        device.execute(Action("back"), expected_size=frame.size)
+        self.assertEqual(self.commands, [["input", "keyevent", "KEYCODE_BACK"]])
+
+    def test_observation_rotation_is_local_read_only_and_bound_to_the_frame(self):
+        device = AndroidDevice()
+        self.assertIsNone(device.observation_rotation)
+        device.screenshot()
+        self.rotation = b"SurfaceOrientation: 2"
+        self.run.reset_mock()
+        self.assertEqual(device.observation_rotation, 0)
+        with self.assertRaises(AttributeError):
+            device.observation_rotation = 2
+        self.run.assert_not_called()
+        frame = device.screenshot()
+        self.assertEqual(device.observation_rotation, 2)
+        device.execute(Action("back"), expected_size=frame.size)
+        self.assertIsNone(device.observation_rotation)
+        self.rotation = b""
+        device.screenshot()
+        self.assertIsNone(device.observation_rotation)
+
+    def test_preflight_is_local_and_does_not_consume_the_frame(self):
+        device = AndroidDevice()
+        frame = device.screenshot()
+        self.run.reset_mock()
+        with patch("guihorizon.android.adb.time.sleep") as sleep:
+            for action in (
+                Action("type", text="test note"),
+                Action("launch", text="org.example.demo"),
+                Action("tap", x=0.25, y=0.5),
+                Action("wait"),
+                Action("stop"),
+            ):
+                self.assertIsNone(device.validate_action(action))
+            for text in ("你好", "literal%s", "line\nbreak"):
+                with self.assertRaises(android.InputRejectedError) as error:
+                    device.validate_action(Action("type", text=text))
+                self.assertNotIn(text, str(error.exception))
+            sleep.assert_not_called()
+        self.run.assert_not_called()
+        device.execute(Action("home"), expected_size=frame.size)
+        self.assertEqual(self.commands, [["input", "keyevent", "KEYCODE_HOME"]])
+
+    def test_failed_final_observation_is_a_known_rejection(self):
+        device = AndroidDevice()
+
+        def fail_rotation(args, **kwargs):
+            if args[-1].startswith("dumpsys input"):
+                raise subprocess.TimeoutExpired(args, 1)
+            return self.adb(args, **kwargs)
+
+        for failure in ("rotation", "screenshot"):
+            with self.subTest(failure=failure):
+                self.run.side_effect = self.adb
+                self.capture = png()
+                frame = device.screenshot()
+                if failure == "rotation":
+                    self.run.side_effect = fail_rotation
+                else:
+                    self.capture = b"capture denied"
+                with self.assertRaises(AndroidError) as error:
+                    device.execute(Action("back"), expected_size=frame.size)
+                self.assertIsInstance(error.exception, android.InputRejectedError)
+                self.assertNotIsInstance(error.exception, android.StaleScreenError)
+                with self.assertRaises(android.InputRejectedError):
+                    device.execute(Action("back"), expected_size=frame.size)
+        self.assertEqual(self.commands, [])
+
     def test_refuse_stale_frame_or_changed_geometry(self):
         device = AndroidDevice()
         original = device.screenshot()
-        with self.assertRaises(AndroidError):
+        with self.assertRaises(android.StaleScreenError):
             device.execute(Action("back"), expected_size=(10, 20))
-        with self.assertRaises(AndroidError):
+        with self.assertRaises(android.InputRejectedError):
             device.execute(Action("back"), expected_size=original.size)
         device.screenshot()
         self.rotation = b"SurfaceOrientation: 2"
-        with self.assertRaises(AndroidError):
+        with self.assertRaises(android.StaleScreenError):
             device.execute(Action("home"), expected_size=original.size)
         self.rotation = b""
         device.screenshot()
         self.capture = png((200, 100))
-        with self.assertRaises(AndroidError):
+        with self.assertRaises(android.StaleScreenError):
             device.execute(Action("tap", x=0.2, y=0.4), expected_size=original.size)
         self.assertEqual(self.commands, [])
 
@@ -111,8 +209,10 @@ class AndroidTests(unittest.TestCase):
         for text in ("你好", "literal%s"):
             with self.subTest(text=text):
                 frame = device.screenshot()
-                with self.assertRaises(AndroidError):
+                self.run.reset_mock()
+                with self.assertRaises(android.InputRejectedError):
                     device.execute(Action("type", text=text), expected_size=frame.size)
+                self.run.assert_not_called()
         self.assertEqual(self.commands, [])
 
     def test_launch_package_and_detect_unsuccessful_start(self):
@@ -121,8 +221,9 @@ class AndroidTests(unittest.TestCase):
         device.execute(action, expected_size=device.screenshot().size)
         self.assertEqual(self.commands[-1][-2:], ["-p", "org.example.demo"])
         self.launch = b"Error: unable to resolve Intent"
-        with self.assertRaises(AndroidError):
+        with self.assertRaises(AndroidError) as error:
             device.execute(action, expected_size=device.screenshot().size)
+        self.assertNotIsInstance(error.exception, android.InputRejectedError)
         self.assertEqual(len(self.commands), 2)
 
     def test_wait_and_stop_are_local(self):
@@ -149,9 +250,26 @@ class AndroidTests(unittest.TestCase):
         with self.assertRaises(AndroidError) as error:
             device.execute(action, expected_size=frame.size)
         self.assertNotIn(action.text, str(error.exception))
+        self.assertNotIsInstance(error.exception, android.InputRejectedError)
         with self.assertRaises(AndroidError):
             device.execute(action, expected_size=frame.size)
         self.assertEqual(len(self.commands), 1)
+
+    def test_failed_input_exit_status_is_not_a_known_rejection(self):
+        device = AndroidDevice()
+        frame = device.screenshot()
+
+        def failed_input(args, **kwargs):
+            result = self.adb(args, **kwargs)
+            if args[-1].startswith("input keyevent"):
+                result.returncode = 1
+            return result
+
+        self.run.side_effect = failed_input
+        with self.assertRaises(AndroidError) as error:
+            device.execute(Action("back"), expected_size=frame.size)
+        self.assertNotIsInstance(error.exception, android.InputRejectedError)
+        self.assertEqual(self.commands, [["input", "keyevent", "KEYCODE_BACK"]])
 
     def test_invalid_capture_and_sanitized_failures(self):
         device = AndroidDevice()

@@ -60,6 +60,32 @@ class RuntimeEventsTests(unittest.TestCase):
         self.assertNotIn("never-log-this", repr(events))
         self.assertNotIn("sensitive", repr(events))
 
+    def test_dispatched_but_unobserved_action_is_counted_once(self):
+        frame = Image.new("RGB", (40, 60))
+        self.device.screenshot.side_effect = [frame, frame, OSError(), OSError()]
+        events = []
+        task = TaskState("test")
+        with self.assertRaises(OSError):
+            self.agent.run(
+                task,
+                device=self.device,
+                dry_run=False,
+                confirm=lambda *_: True,
+                settle_seconds=0,
+                on_event=events.append,
+            )
+        self.assertTrue(task.uncertain)
+        self.assertEqual(task.executed, 1)
+        self.device.execute.assert_called_once()
+        metrics = RunMetrics()
+        for event in events:
+            metrics(event)
+        self.assertEqual(metrics.summary()["executions"]["model"], 1)
+        self.assertEqual(
+            [(e.phase, e.outcome) for e in events[-2:]],
+            [("execution", "unobserved"), ("termination", "error")],
+        )
+
     def test_invalid_output_then_preview(self):
         self.policy.predict_raw.side_effect = ["invalid", '{"action":"KEY_BACK"}']
         metrics = RunMetrics()

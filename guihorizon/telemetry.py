@@ -8,10 +8,11 @@ from collections import Counter
 from dataclasses import dataclass
 
 _KINDS = {"tap", "long_press", "swipe", "type", "back", "home", "wait", "stop", "launch"}
+DISPATCHED = frozenset({"executed", "skill_verified", "skill_failed", "unobserved"})
 _OUTCOMES = {
     "prediction": {"proposed", "invalid_action", "fallback", "error"},
     "approval": {"approved", "declined", "stale", "preview", "error"},
-    "execution": {"executed", "skill_verified", "skill_failed", "error"},
+    "execution": DISPATCHED | {"error"},
     "termination": {
         "verified",
         "preview",
@@ -97,7 +98,7 @@ class RunMetrics:
         elif event.phase == "approval":
             self._pending_replan = event.outcome == "stale"
         elif event.phase == "execution":
-            if event.outcome in {"executed", "skill_verified", "skill_failed"}:
+            if event.outcome in DISPATCHED:
                 self._executions[source] += 1
             self._fallbacks += int(event.outcome == "skill_failed")
         elif event.phase == "termination":

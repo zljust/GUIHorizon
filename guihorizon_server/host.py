@@ -13,7 +13,7 @@ from guihorizon.android import AndroidDevice
 from guihorizon.memory import TaskState, TaskUpdate
 from guihorizon.sandbox import run_demo
 from guihorizon.skills import Observation
-from guihorizon.telemetry import RunEvent
+from guihorizon.telemetry import DISPATCHED, RunEvent
 from guihorizon_llm.options import add_model_options, load_predictor, validate_model_options
 
 from .service import DEMO_TASK, TaskInbox, serve
@@ -56,16 +56,18 @@ def process_next(
     if job is None:
         return False
     steps = 0
+    state = None
 
     def progress(event: RunEvent) -> None:
         nonlocal steps
-        if event.phase == "execution" and event.outcome in (
-            "executed",
-            "skill_verified",
-            "skill_failed",
-        ):
+        if event.phase == "execution" and event.outcome in DISPATCHED:
             steps += 1
             inbox.update(job.id, status="running", steps=steps)
+
+    def fail(reason: str) -> None:
+        # Telemetry is optional. TaskState records successful sends before capture.
+        sent = state.executed if state is not None else steps
+        inbox.update(job.id, status="failed", steps=sent, reason=reason)
 
     try:
         if inbox.mode == "demo":
@@ -80,8 +82,9 @@ def process_next(
                 inbox.update(job.id, status="declined", reason="declined")
                 return True
             inbox.update(job.id, status="running")
+            state = TaskState(job.task)
             result = agent.run(
-                TaskState(job.task),
+                state,
                 device=device,
                 max_steps=max_steps,
                 dry_run=False,
@@ -97,10 +100,10 @@ def process_next(
             status = "failed"
         inbox.update(job.id, status=status, steps=result.steps, reason=result.reason)
     except KeyboardInterrupt:
-        inbox.update(job.id, status="failed", steps=steps, reason="interrupted")
+        fail("interrupted")
         raise
     except Exception:
-        inbox.update(job.id, status="failed", steps=steps, reason="internal_error")
+        fail("internal_error")
         print(
             "Task stopped. Inspect the current screen before submitting another task.",
             file=sys.stderr,

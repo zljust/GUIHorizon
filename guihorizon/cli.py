@@ -5,9 +5,14 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
+from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
+from typing import TypedDict
+
+from PIL import Image
 
 from guihorizon_llm.options import add_model_options, load_predictor, validate_model_options
 from guihorizon_server.host import configure as configure_service
@@ -16,6 +21,7 @@ from guihorizon_server.host import start as start_service
 from .actions import Action
 from .agent import GUIHorizon
 from .android import AndroidDevice
+from .experience import SkillMemory
 from .memory import TaskState, TaskUpdate
 from .replay import compare_traces, inspect_trace
 from .sandbox import PROMPT, SCENARIOS, run_demo
@@ -70,7 +76,103 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--save-state", type=Path, help="New private file. Includes task and typed text"
     )
+    run.add_argument(
+        "--goal-screen",
+        type=Path,
+        metavar="PATH",
+        help="Verify exact size and RGB pixels for the initial task. ADD or REPLACE invalidates this goal",
+    )
+    run.add_argument(
+        "--skill-memory", type=Path, metavar="FILE", help="Load a trusted skill snapshot read-only"
+    )
+    run.add_argument(
+        "--save-skills",
+        type=Path,
+        metavar="FILE",
+        help="Save to a new skill snapshot. Requires --execute and --goal-screen",
+    )
+    run.add_argument(
+        "--skill-scope",
+        metavar="NAME",
+        help="Application or workflow scope required to load or save skills",
+    )
     return parser
+
+
+def _check_run_outputs(
+    trace: Path | None, save_state: Path | None, save_skills: Path | None = None
+) -> None:
+    """Catch known conflicts early. The writers still create each file exclusively."""
+    outputs: dict[tuple[int, int, str], str] = {}
+    for flag, path in (
+        ("--trace", trace),
+        ("--save-state", save_state),
+        ("--save-skills", save_skills),
+    ):
+        if path is None:
+            continue
+        # Existing inputs and all their hard links are occupied outputs too.
+        if path.is_symlink() or path.exists():
+            raise ValueError(f"Choose a new file for {flag}.")
+        if not path.parent.is_dir() or not os.access(path.parent, os.W_OK | os.X_OK):
+            raise ValueError(f"Choose an existing writable directory for {flag}.")
+        parent = path.parent.stat()
+        key = (parent.st_dev, parent.st_ino, os.path.normcase(path.name))
+        if key in outputs:
+            raise ValueError(f"Use different paths for {outputs[key]} and {flag}.")
+        outputs[key] = flag
+
+
+def _screen_goal(path: Path, state: TaskState) -> Callable[[Observation], bool]:
+    """Bind one exact screenshot to the instruction and version at invocation."""
+    version, instruction = state.version, state.instruction
+    if not path.is_file():
+        raise ValueError("Choose a readable image file for --goal-screen.")
+    try:
+        with Image.open(path) as image:
+            if image.width * image.height > 32_000_000 or getattr(image, "is_animated", False):
+                raise ValueError("Expected one static screen within the Android pixel limit.")
+            size = image.size
+            pixels = image.convert("RGB").tobytes()
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise ValueError("Choose a valid, single-frame image for --goal-screen.") from exc
+
+    def matches(view: Observation) -> bool:
+        if view.version != version or view.instruction != instruction:
+            return False
+        frame = view.screen
+        if frame.size != size:
+            return False
+        rgb = frame if frame.mode == "RGB" else frame.convert("RGB")
+        return rgb.tobytes() == pixels
+
+    return matches
+
+
+class _RunOptions(TypedDict, total=False):
+    goal: Callable[[Observation], bool]
+    experience: SkillMemory
+
+
+def _run_options(args: argparse.Namespace, state: TaskState) -> _RunOptions:
+    options: _RunOptions = {}
+    use_skills = args.skill_memory is not None or args.save_skills is not None
+    if use_skills and not (args.skill_scope or "").strip():
+        raise ValueError("Provide --skill-scope with --skill-memory or --save-skills.")
+    if not use_skills and args.skill_scope is not None:
+        raise ValueError("--skill-scope requires --skill-memory or --save-skills.")
+    if args.save_skills is not None and (not args.execute or args.goal_screen is None):
+        raise ValueError("--save-skills requires --execute and --goal-screen.")
+    if args.skill_memory is not None and not args.skill_memory.is_file():
+        raise ValueError("Choose an existing skill snapshot for --skill-memory.")
+    if args.goal_screen is not None:
+        options["goal"] = _screen_goal(args.goal_screen, state)
+    if use_skills:
+        if args.skill_memory is None:
+            options["experience"] = SkillMemory(scope=args.skill_scope)
+        else:
+            options["experience"] = SkillMemory.load(args.skill_memory, scope=args.skill_scope)
+    return options
 
 
 def _approve(action: Action, view: Observation) -> bool | TaskUpdate:
@@ -165,9 +267,9 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("--execute requires an interactive terminal.")
             if args.max_steps < 1:
                 raise ValueError("--max-steps must be positive.")
+            _check_run_outputs(args.trace, args.save_state, args.save_skills)
             state = TaskState.load(args.resume) if args.resume else TaskState(args.task)
-            if args.save_state and (args.save_state.exists() or args.save_state.is_symlink()):
-                raise ValueError("Choose a new file for --save-state.")
+            options = _run_options(args, state)
             target = AndroidDevice(args.device, adb=args.adb)
         agent = GUIHorizon(load_predictor(args))
         if args.command == "predict":
@@ -182,9 +284,12 @@ def main(argv: list[str] | None = None) -> int:
             confirm=_approve,
             trace_path=args.trace,
             on_event=metrics,
+            **options,
         )
         if args.save_state:
             result.state.save(args.save_state)
+        if args.save_skills:
+            options["experience"].save(args.save_skills)
         response = {"reason": result.reason, "steps": result.steps}
         if metrics is not None:
             response["metrics"] = metrics.summary()

@@ -118,6 +118,22 @@ class HostTests(unittest.TestCase):
                 self.assertEqual((status["steps"], status["reason"]), (0, "declined"))
                 device.execute.assert_not_called()
 
+    def test_successful_dispatch_is_counted_when_both_followup_captures_fail(self):
+        policy = Mock()
+        policy.predict_raw.return_value = '{"action":"KEY_BACK"}'
+        device = Mock(serial="synthetic")
+        screen = Image.new("RGB", (18, 32))
+        device.screenshot.side_effect = [screen, screen, OSError(), OSError()]
+        with patch("guihorizon.agent.time.sleep"):
+            status = self.exchange(
+                "device", "Back", "START\n", Mock(return_value=True), GUIHorizon(policy), device
+            )
+        self.assertEqual(status["status"], "failed")
+        self.assertEqual(status["steps"], 1)
+        self.assertNotEqual(status["reason"], "verified")
+        device.execute.assert_called_once()
+        self.assertEqual(device.screenshot.call_count, 4)
+
     def test_unknown_dispatch_never_retries_or_echoes_an_exception(self):
         policy = Mock()
         policy.predict_raw.return_value = '{"action":"KEY_BACK"}'
