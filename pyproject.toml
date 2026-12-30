@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "guihorizon"
+version = "0.1.0"
+description = "Local GUI action prediction and supervised Android interaction"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+dependencies = ["Pillow>=10"]
+
+[project.optional-dependencies]
+inference = [
+    "torch==2.7.1",
+    "torchvision==0.22.1",
+    "transformers==5.2.0",
+    "peft==0.18.1",
+    "accelerate==1.12.0",
+    "safetensors==0.7.0",
+]
+
+[project.scripts]
+guihorizon = "guihorizon.cli:main"
+
+[tool.setuptools]
+packages = ["guihorizon"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]

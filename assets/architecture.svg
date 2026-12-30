@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="372" viewBox="0 0 1080 372" role="img" aria-labelledby="title description">
+  <title id="title">GUIHorizon supervised Android loop</title>
+  <desc id="description">A screen and task go to a visual policy or a unique skill. A validated action can be previewed or reviewed on the device. The next capture updates history and verifies the skill.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#426179"/></marker>
+    <style>text{font-family:system-ui,sans-serif;fill:#132f46;text-anchor:middle}.h{font-weight:650;font-size:19px}.s{font-size:16px;fill:#385870}.wire{fill:none;stroke:#426179;stroke-width:2;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="1080" height="372" rx="20" fill="#f4f8fb"/>
+  <g stroke="#b3c9d9" stroke-width="1.5" fill="#ffffff">
+    <rect x="28" y="114" width="196" height="112" rx="14"/>
+    <rect x="278" y="36" width="240" height="96" rx="14"/>
+    <rect x="278" y="197" width="240" height="96" rx="14"/>
+    <rect x="572" y="114" width="196" height="112" rx="14"/>
+    <rect x="826" y="36" width="224" height="96" rx="14" fill="#d7f5ec" stroke="#48a38c"/>
+    <rect x="826" y="197" width="224" height="96" rx="14"/>
+  </g>
+  <g class="wire">
+    <path d="M224 160H250V84H277"/><path d="M224 180H250V245H277"/>
+    <path d="M518 84H545V160H571"/><path d="M518 245H545V180H571"/>
+    <path d="M768 160H798V84H825"/><path d="M768 180H798V245H825"/>
+    <path d="M938 293V332H677"/><path d="M398 332H126V227"/>
+  </g>
+  <text class="h" x="126" y="148">Observe</text>
+  <text class="s" x="126" y="178">Task + screen</text><text class="s" x="126" y="201">Recent actions</text>
+  <text class="h" x="398" y="76">Qwen3-VL + LoRA</text><text class="s" x="398" y="105">One JSON action</text>
+  <text class="h" x="398" y="237">Optional skill</text><text class="s" x="398" y="266">One unique match</text>
+  <text class="h" x="670" y="148">Validate</text><text class="s" x="670" y="178">Type and bounds</text><text class="s" x="670" y="201">Stop or repeat</text>
+  <text class="h" x="938" y="76">Preview</text><text class="s" x="938" y="105">Default · no input</text>
+  <text class="h" x="938" y="237">Confirm each step</text><text class="s" x="938" y="266">Recheck → ADB input</text>
+  <text class="s" x="538" y="338">Capture · verify · update history</text>
+</svg>

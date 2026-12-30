@@ -1,0 +1,25 @@
+GUIHorizon
+
+This distribution contains the inference runtime, tests and synthetic examples.
+The Settings screen and offline trace preview use synthetic interfaces. The four
+README animations are edited emulator recordings of a separate Android client
+using built-in rules and Android Accessibility. They do not show 4B inference.
+The runtime license does not grant rights to third-party application interfaces,
+trademarks, images or other content shown in the recordings.
+
+The runtime targets Qwen/Qwen3-VL-4B-Instruct by the Qwen team, licensed under
+Apache License 2.0. Base weights, processor, tokenizer, GUIHorizon adapter and
+Android SDK Platform-Tools are distributed separately.
+https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+
+The companion adapter uses CMGUI by Yiping Xie et al. (Alibaba Group),
+SecAgent: Efficient Mobile GUI Agent with Semantic Context, under CC BY 4.0.
+Examples were selected, reformatted and adapted for GUI action prediction.
+https://huggingface.co/datasets/alibabagroup/CMGUI
+https://creativecommons.org/licenses/by/4.0/
+
+The evaluation references OpenBMB CAGUI (CC BY-NC 4.0) and StepFun's
+GELab-Zero-4B-preview. No dataset, baseline weights or baseline code is bundled.
+https://huggingface.co/datasets/openbmb/CAGUI
+https://huggingface.co/stepfun-ai/GELab-Zero-4B-preview
+These references do not imply endorsement.
