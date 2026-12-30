@@ -218,7 +218,7 @@ python -m guihorizon_server --device SERIAL --api-model vision-model --api-port 
 
 | 组件 | 目录 | 内容 |
 | --- | --- | --- |
-| GUIHorizon-4B-Android | `models/GUIHorizon-4B-Android/` | 45.04 MiB LoRA、`adapter_config.json` 和 `SHA256SUMS` |
+| [GUIHorizon-4B-Android](https://github.com/zljust/GUIHorizon/releases/download/lora-v1.0.0/GUIHorizon-4B-Android-LoRA.zip) | `models/GUIHorizon-4B-Android/` | 45.04 MiB LoRA、`adapter_config.json` 和 `SHA256SUMS` |
 | [Qwen3-VL-4B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct/tree/ebb281ec70b05090aa6165b016eac8ec08e71b17) | `models/Qwen3-VL-4B-Instruct/` | 基座权重、处理器和分词器 |
 
 ```bash
