@@ -1,9 +1,11 @@
 GUIHorizon
 
-This distribution contains the inference runtime, tests and synthetic examples.
-The Settings screen and offline trace preview use synthetic interfaces. The four
-README animations are edited emulator recordings of a separate Android client
-using built-in rules and Android Accessibility. They do not show 4B inference.
+This distribution contains the inference runtime, paired Android task client,
+host service, tests and synthetic examples. The Settings screen and offline trace
+preview are synthetic. The four videos and their GIF previews show a separate
+prototype using local rules and Android Accessibility. The recordings were
+edited for timing, privacy and branding. They do not show the bundled client
+or the 4B model in use.
 The runtime license does not grant rights to third-party application interfaces,
 trademarks, images or other content shown in the recordings.
 

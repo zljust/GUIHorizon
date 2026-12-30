@@ -12,6 +12,8 @@ from pathlib import Path
 from .actions import Action
 from .agent import GUIHorizon
 from .android import AndroidDevice
+from .host import configure as configure_service
+from .host import start as start_service
 from .memory import TaskState
 from .replay import compare_traces, inspect_trace
 from .sandbox import PROMPT, SCENARIOS, run_demo
@@ -23,6 +25,9 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="guihorizon")
     parser.add_argument("--verbose", action="store_true", help="Log action kinds and decisions")
     commands = parser.add_subparsers(dest="command", required=True)
+    configure_service(
+        commands.add_parser("serve", help="Accept tasks from a paired Android client")
+    )
     demo = commands.add_parser(
         "demo", help="Run the offline Settings example without a model or device"
     )
@@ -130,6 +135,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.verbose:
         logging.basicConfig(level=logging.INFO)
     try:
+        if args.command == "serve":
+            return start_service(args, _approve)
         if args.command == "demo":
             return _demo(args)
         if args.command == "inspect":

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="502" viewBox="0 0 1120 502" role="img" aria-labelledby="title desc">
+  <title id="title">GUIHorizon 手机端与电脑端的协作流程</title>
+  <desc id="desc">手机通过 ADB 反向端口转发提交任务。电脑端只接受已配对请求，在人工审核后才向测试设备发出动作。手机可查询执行状态。</desc>
+  <defs>
+    <marker id="right" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#196953"/></marker>
+    <style>text{font-family:system-ui,"Microsoft YaHei",sans-serif;text-anchor:middle;fill:#142f38;font-size:17px}.head{font-weight:700;font-size:19px}.role{font-weight:600;font-size:15px;letter-spacing:.6px;fill:#4e6771}.step{font-size:17px;font-weight:500}.note{fill:#155f4c;font-weight:650}.route{stroke:#196953;stroke-width:2;fill:none;marker-end:url(#right)}.return{stroke-dasharray:7 5}</style>
+  </defs>
+  <rect width="1120" height="502" rx="18" fill="#f5f8f7"/>
+  <path d="M149 94V467" stroke="#a8bcb5" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <rect x="33" y="20" width="232" height="74" rx="10" fill="#fff" stroke="#b4ccc2"/>
+  <text class="head" x="149" y="51">手机 · 任务入口</text>
+  <text class="role" x="149" y="77">Android 客户端</text>
+  <path d="M427 94V467" stroke="#a8bcb5" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <rect x="311" y="20" width="232" height="74" rx="10" fill="#e2f3ed" stroke="#b4ccc2"/>
+  <text class="head" x="427" y="51">电脑 · 接收服务</text>
+  <text class="role" x="427" y="77">HTTP / 任务队列</text>
+  <path d="M705 94V467" stroke="#a8bcb5" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <rect x="589" y="20" width="232" height="74" rx="10" fill="#e2f3ed" stroke="#b4ccc2"/>
+  <text class="head" x="705" y="51">电脑 · 执行循环</text>
+  <text class="role" x="705" y="77">视觉策略 / 人工确认</text>
+  <path d="M978 94V467" stroke="#a8bcb5" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <rect x="862" y="20" width="232" height="74" rx="10" fill="#fff" stroke="#b4ccc2"/>
+  <text class="head" x="978" y="51">手机 · 目标界面</text>
+  <text class="role" x="978" y="77">ADB 截图与操作</text>
+  <path class="route" d="M151 150H423"/>
+  <text class="step" x="287" y="139">配对后提交完整目标</text>
+  <path class="route return" d="M425 197H153"/>
+  <text class="step" x="289" y="186">返回任务编号</text>
+  <path class="route" d="M429 221H701"/>
+  <text class="step" x="565" y="210">领取任务</text>
+  <rect x="570" y="242" width="270" height="42" rx="10" fill="#ffeed6" stroke="#e8d0ac"/>
+  <text class="step" x="705" y="269">用户切换目标应用，确认开始</text>
+  <path class="route return" d="M976 324H709"/>
+  <text class="step" x="842" y="313">读取当前画面</text>
+  <rect x="574" y="343" width="262" height="42" rx="10" fill="#ffeed6" stroke="#e8d0ac"/>
+  <text class="step" x="705" y="370">提议动作，逐步审核并复查</text>
+  <path class="route" d="M707 417H974"/>
+  <text class="step" x="840" y="406">执行本次已确认的动作</text>
+  <path class="route return" d="M703 442H431"/>
+  <text class="step" x="567" y="431">更新步数与停止原因</text>
+  <path class="route" d="M151 366H423"/>
+  <text class="step" x="287" y="355">用任务编号查询进度</text>
+  <path class="route return" d="M425 468H153"/>
+  <text class="step" x="289" y="457">返回执行状态</text>
+</svg>

@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">GUIHorizon</string>
+    <string name="subtitle">在手机上提交任务，在电脑上逐步审核。</string>
+    <string name="pair_label">电脑配对码</string>
+    <string name="pair_hint">12 位数字或大写字母 A–F</string>
+    <string name="task_label">任务描述</string>
+    <string name="task_hint">说明目标和限制，例如打开显示设置，保持亮度不变</string>
+    <string name="demo_text">打开显示设置，启用深色主题并返回设置首页</string>
+    <string name="demo_button">填入演示任务</string>
+    <string name="demo_only">仅限电脑的 demo 模式，不操作手机。</string>
+    <string name="submit">提交任务</string>
+    <string name="progress_label">任务进度</string>
+    <string name="refresh">刷新进度</string>
+    <string name="ready">等待提交</string>
+    <string name="setup">先在电脑上启动服务并配置 ADB 端口转发，再输入配对码。</string>
+    <string name="privacy">仅连接本机转发端口。请勿输入账号、密码或其他敏感信息。退出后不保留配对码和任务。</string>
+</resources>

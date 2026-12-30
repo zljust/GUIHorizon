@@ -36,3 +36,10 @@ snapshots/
 /normal.html
 /stale.html
 /failed-skill.html
+*.apk
+*.idsig
+*.jks
+*.keystore
+*.p12
+local.properties
+!assets/client-result.png

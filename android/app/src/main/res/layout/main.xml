@@ -1,0 +1,51 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/scroll" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:fillViewport="true"
+    android:importantForAutofill="noExcludeDescendants" android:saveEnabled="false">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="18dp"
+        android:focusable="true" android:focusableInTouchMode="true">
+        <TextView style="@style/Text.Label" android:text="@string/app_name"
+            android:gravity="center_vertical" android:textSize="24sp"
+            android:drawableStart="@drawable/ic_horizon" android:drawablePadding="12dp"/>
+        <TextView style="@style/Text" android:layout_marginTop="12dp" android:text="@string/subtitle"/>
+        <LinearLayout style="@style/Panel">
+            <TextView style="@style/Text.Label" android:text="@string/pair_label" android:labelFor="@+id/pair_code"/>
+            <EditText android:id="@id/pair_code" style="@style/Field" android:singleLine="true"
+                android:hint="@string/pair_hint" android:imeOptions="actionNext|flagNoPersonalizedLearning"
+                android:inputType="textPassword|textCapCharacters|textNoSuggestions" android:minHeight="50dp"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="19dp" android:gravity="center_vertical">
+                <TextView style="@style/Text.Label" android:text="@string/task_label"
+                    android:layout_width="0dp" android:layout_weight="1" android:labelFor="@+id/task_text"/>
+                <TextView android:id="@+id/count" style="@style/Text" android:textSize="13sp"/>
+            </LinearLayout>
+            <EditText android:id="@id/task_text" style="@style/Field" android:gravity="top|start"
+                android:hint="@string/task_hint" android:inputType="textMultiLine|textNoSuggestions"
+                android:imeOptions="flagNoPersonalizedLearning" android:lineSpacingExtra="3dp"
+                android:minLines="3" android:maxLines="6"/>
+            <Button android:id="@+id/demo" style="@style/LinkButton" android:text="@string/demo_button"/>
+            <TextView style="@style/Text" android:textSize="13sp" android:text="@string/demo_only"/>
+            <Button android:id="@+id/submit" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="52dp" android:layout_marginTop="16dp"
+                android:text="@string/submit" android:textColor="#FFFFFF" android:textSize="17sp"
+                android:background="@drawable/primary" android:filterTouchesWhenObscured="true"/>
+        </LinearLayout>
+        <LinearLayout style="@style/Panel" android:id="@+id/progress_panel">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center_vertical">
+                <TextView style="@style/Text.Label" android:layout_width="0dp" android:layout_weight="1"
+                    android:text="@string/progress_label"/>
+                <Button android:id="@+id/refresh" style="@style/LinkButton" android:text="@string/refresh"
+                    android:visibility="gone"/>
+            </LinearLayout>
+            <TextView android:id="@+id/progress_title" style="@style/Text.Label"
+                android:textColor="#0B6558" android:layout_marginTop="10dp" android:accessibilityLiveRegion="polite"
+                android:text="@string/ready"/>
+            <TextView android:id="@+id/progress_body" style="@style/Text"
+                android:layout_marginTop="5dp" android:text="@string/setup"/>
+        </LinearLayout>
+        <TextView style="@style/Text" android:text="@string/privacy" android:textSize="13sp"
+            android:padding="10dp" android:layout_marginTop="6dp"/>
+    </LinearLayout>
+</ScrollView>
